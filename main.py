@@ -54,3 +54,31 @@ def design(p:Project):
         usable=sum(min(1,r["w"]*r["d"]/120) for r in rooms if r["name"] in ("Bedroom","Guest bedroom","Master suite","Living","Kitchen"))/sum(r["name"] in ("Bedroom","Guest bedroom","Master suite","Living","Kitchen") for r in rooms)*100
         schemes.append(dict(id=i,rooms=rooms,score=round(p.vastu*vs+(1-p.vastu)*usable,2),width=w,depth=d,checks=checks,facing=p.facing,floors=p.floors))
     return {"schemes":sorted(schemes,key=lambda s:s["score"],reverse=True)[:6],"status":"Concept only. Directional preference and room area ranking; access, setbacks, structural and MEP design unverified."}
+
+from intelligence import review
+from fastapi import HTTPException
+import os, time, threading
+class ReviewRequest(BaseModel):
+    project: Project
+    brief: str=Field(max_length=3000)
+    scheme_id: int
+    access_code: str=Field(max_length=256)
+_review_lock=threading.Lock()
+_last_review=0.0
+@app.get("/ai/status")
+def ai_status():
+    return {"groq":bool(os.getenv("GROQ_API_KEY")),"gemini":bool(os.getenv("GEMINI_API_KEY")),"protected":bool(os.getenv("NEXUS_ACCESS_CODE"))}
+@app.post("/ai/review")
+def ai_review(req:ReviewRequest):
+    global _last_review
+    import secrets
+    code=os.getenv("NEXUS_ACCESS_CODE")
+    if not code or not secrets.compare_digest(req.access_code,code):
+        raise HTTPException(403,"Configure or enter your private NEXUS access code")
+    with _review_lock:
+        if time.monotonic()-_last_review<15:
+            raise HTTPException(429,"Wait 15 seconds between reviews")
+        _last_review=time.monotonic()
+    scheme=next((s for s in design(req.project)["schemes"] if s["id"]==req.scheme_id),None)
+    if scheme is None: raise HTTPException(400,"Regenerate the project before review")
+    return review(req.brief,scheme)
