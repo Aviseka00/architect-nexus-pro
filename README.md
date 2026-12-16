@@ -12,7 +12,8 @@ Enter a plot and a few requirements; get a complete **preliminary** house design
 | Services | Electrical points, load, circuits and supply type; water demand, tanks, pipes, drainage; rainwater harvesting; rooftop solar |
 | Cost | Bill of quantities, editable rates, total and per-ft² cost, cement/steel/sand/aggregate/bricks |
 | Files | A3 PDF report (incl. load calculations, detail sheets, BBS), DXF drawings + details, IFC4 BIM model, BOQ CSV, BBS CSV, SVG sheets, ZIP of everything |
-| Viewer | Mobile-friendly web app with plans, 3D model (walls + frame + footings), schedules and downloads |
+| 4D | Construction programme (quantity-based durations, IS 456 curing/striking times, critical path) linked to every 3D element; play it in the viewer, read it as a Gantt, or open the IFC work schedule in BlenderBIM/Navisworks |
+| Viewer | Mobile-friendly web app with plans, 3D model, **4D build playback**, **exploded view**, structural details and downloads |
 
 > **Important:** everything is a preliminary design for planning, budgeting and discussion. Drawings must be
 > reviewed, completed and signed by a licensed architect and structural engineer before approval or construction.
@@ -61,6 +62,7 @@ Example brief:
 - `structure.py`, `rcc.py` – grid, load trail, seismic, combinations, drift, member design and checks.
 - `detailing.py` – reinforcement detail drawings and the bar bending schedule.
 - `mep.py`, `boq.py` – services and cost. Rates are indicative 2026 values; edit them in the app.
+- `schedule.py` – 4D construction programme and element phases.
 - `drawing.py`, `exports.py` – one set of drawing primitives rendered to SVG, PDF and DXF; IFC via IfcOpenShell.
 
 ## Known limits

@@ -112,12 +112,13 @@ MEDIA = {
     "zip": ("application/zip", "NEXUS-design-package.zip"),
     "csv": ("text/csv", "NEXUS-boq.csv"),
     "bbs": ("text/csv", "NEXUS-bar-bending-schedule.csv"),
+    "schedule": ("text/csv", "NEXUS-construction-schedule.csv"),
     "json": ("application/json", "NEXUS-project.json"),
 }
 
 
 @app.post("/api/export/{fmt}")
-def export(fmt: Literal["pdf", "dxf", "ifc", "zip", "csv", "bbs", "json"], req: ProjectRequest):
+def export(fmt: Literal["pdf", "dxf", "ifc", "zip", "csv", "bbs", "schedule", "json"], req: ProjectRequest):
     p = _project(req)
     b = req.brief
     if fmt == "pdf":
@@ -132,6 +133,8 @@ def export(fmt: Literal["pdf", "dxf", "ifc", "zip", "csv", "bbs", "json"], req: 
         data = exports.boq_csv(p)
     elif fmt == "bbs":
         data = exports.bbs_csv(p)
+    elif fmt == "schedule":
+        data = exports.schedule_csv(p)
     else:
         import json
         data = json.dumps(p, indent=1, default=str).encode()

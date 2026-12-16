@@ -114,7 +114,14 @@ footer{max-width:1180px;margin:0 auto;padding:10px 14px 40px;color:var(--muted);
     <div id="checks"></div>
   </div>
   <div class="card hidden" data-panel="three">
-    <div class="row" style="margin-bottom:8px">
+    <div class="seg" id="mode3d" style="margin-bottom:8px"><button type="button" data-v="model" aria-pressed="true">Model</button><button type="button" data-v="4d">4D build</button><button type="button" data-v="explode">Exploded</button></div>
+    <div id="ctl4d" class="hidden" style="margin-bottom:8px">
+      <div class="row"><button type="button" id="play4d">▶ Play</button><b id="day4d" style="font-size:14px"></b></div>
+      <input type="range" id="slide4d" min="0" max="100" value="0" style="width:100%;margin-top:6px" aria-label="Construction day">
+      <div class="muted" id="act4d"></div>
+    </div>
+    <div id="ctlx" class="hidden" style="margin-bottom:8px"><label for="slidex">Explode</label><input type="range" id="slidex" min="0" max="100" value="70" style="width:100%"></div>
+    <div class="row" style="margin-bottom:8px" id="ctlmodel">
       <select id="lvl3d" style="width:auto"></select>
       <label class="toggle"><input type="checkbox" id="showArch" checked> Walls</label>
       <label class="toggle"><input type="checkbox" id="showStruct" checked> Frame</label>
@@ -122,6 +129,7 @@ footer{max-width:1180px;margin:0 auto;padding:10px 14px 40px;color:var(--muted);
     </div>
     <div id="viewer"><div class="status" id="v3status" style="padding:12px">Loading 3D…</div></div>
     <p class="muted">Drag to orbit, pinch or scroll to zoom. Footings and columns are shown below ground.</p>
+    <div id="gantt" class="hidden"></div>
   </div>
   <div class="card hidden" data-panel="structure"><div id="structure"></div></div>
   <div class="card hidden" data-panel="services"><div id="services"></div></div>
@@ -131,9 +139,10 @@ footer{max-width:1180px;margin:0 auto;padding:10px 14px 40px;color:var(--muted);
     <div class="downloads">
       <button type="button" data-f="pdf"><b>Design report (PDF)</b><small>Drawings, load calculations, reinforcement details, BBS, BOQ · A3</small></button>
       <button type="button" data-f="dxf"><b>CAD drawings (DXF)</b><small>AutoCAD / LibreCAD, millimetres</small></button>
-      <button type="button" data-f="ifc"><b>BIM model (IFC4)</b><small>Revit, BlenderBIM, FreeCAD, BIMvision</small></button>
+      <button type="button" data-f="ifc"><b>BIM model (IFC4 + 4D)</b><small>Revit, BlenderBIM 4D, FreeCAD, BIMvision</small></button>
       <button type="button" data-f="csv"><b>Bill of quantities (CSV)</b><small>Opens in Excel / Sheets</small></button>
       <button type="button" data-f="bbs"><b>Bar bending schedule (CSV)</b><small>Cut lengths, numbers and weights per bar mark</small></button>
+      <button type="button" data-f="schedule"><b>4D construction schedule (CSV)</b><small>Tasks, dates, predecessors, critical path</small></button>
       <button type="button" data-f="zip"><b>Everything (ZIP)</b><small>PDF + DXF + IFC + CSV + SVG + JSON</small></button>
       <button type="button" data-f="json"><b>Project data (JSON)</b><small>For developers</small></button>
     </div>
@@ -486,17 +495,80 @@ function build3d() {
     m.userData = e; g.add(m);
   }
   const P = p.model.plot;
-  const ground = new T.Mesh(new T.PlaneGeometry(P.w + 6, P.d + 6), new T.MeshStandardMaterial({color: '#bbf7d0', transparent: true, opacity: .55}));
+  const ground = new T.Mesh(new T.PlaneGeometry(P.w + 6, P.d + 6), new T.MeshStandardMaterial({color: '#bbf7d0', transparent: true, opacity: .35, depthWrite: false}));
   ground.rotation.x = -Math.PI / 2; ground.position.set(P.w / 2, -0.01, -P.d / 2); g.add(ground);
   scene.add(g); three.group = g;
   const fl = p.brief.floors;
   $('#lvl3d').innerHTML = `<option value="99">All floors</option>` + Array.from({length: fl}, (_, i) => `<option value="${i}">Up to ${i === 0 ? 'ground' : 'level ' + i}</option>`).join('');
   const fp = p.scheme.footprint, c = new T.Vector3(fp.x + fp.w / 2, 1.5 * fl, -(fp.y + fp.d / 2));
   const span = Math.max(fp.w, fp.d, 3 * fl) * (three.cam.aspect < 1 ? 2.1 : 1.25);
-  three.cam.position.set(c.x + span * 0.75, c.y + span * 0.6, c.z + span * 0.95); three.ctl.target.copy(c); vis3d();
+  three.cam.position.set(c.x + span * 0.75, c.y + span * 0.6, c.z + span * 0.95);
+  M3.cam0 = three.cam.position.clone(); M3.tgt0 = c.clone(); three.ctl.target.copy(c); vis3d();
+}
+const M3 = {mode: 'model', day: 0, timer: null, hl: null};
+$('#mode3d').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return;
+  $$('#mode3d button').forEach(x => x.setAttribute('aria-pressed', x === b)); M3.mode = b.dataset.v;
+  $('#ctl4d').classList.toggle('hidden', M3.mode !== '4d'); $('#gantt').classList.toggle('hidden', M3.mode !== '4d');
+  $('#ctlx').classList.toggle('hidden', M3.mode !== 'explode'); $('#ctlmodel').classList.toggle('hidden', M3.mode !== 'model');
+  if (M3.cam0) { const f = M3.mode === 'explode' ? 1.75 : 1, lift = M3.mode === 'explode' ? 2.5 * st.project.brief.floors : 0;
+    three.ctl.target.copy(M3.tgt0).add(new three.T.Vector3(0, lift, 0));
+    three.cam.position.copy(M3.tgt0).add(M3.cam0.clone().sub(M3.tgt0).multiplyScalar(f)).add(new three.T.Vector3(0, lift, 0)); }
+  if (M3.mode === '4d') { const sc = st.project.schedule; $('#slide4d').max = sc.working_days; if (!M3.day) M3.day = 0; gantt(); }
+  vis3d(); });
+$('#slide4d').addEventListener('input', e => { M3.day = +e.target.value; vis3d(); gantt(); });
+$('#slidex').addEventListener('input', vis3d);
+$('#play4d').onclick = () => {
+  if (M3.timer) { clearInterval(M3.timer); M3.timer = null; $('#play4d').textContent = '▶ Play'; return; }
+  const sc = st.project.schedule; if (M3.day >= sc.working_days) M3.day = 0;
+  $('#play4d').textContent = '❚❚ Pause';
+  M3.timer = setInterval(() => { M3.day = Math.min(sc.working_days, M3.day + 2); $('#slide4d').value = M3.day; vis3d(); gantt();
+    if (M3.day >= sc.working_days) { clearInterval(M3.timer); M3.timer = null; $('#play4d').textContent = '▶ Play'; } }, 120);
+};
+function dayDate(d) { const s = new Date(st.project.schedule.start + 'T00:00:00');
+  while (s.getDay() === 0) s.setDate(s.getDate() + 1);
+  for (let i = 0; i < d; i++) { s.setDate(s.getDate() + 1); while (s.getDay() === 0) s.setDate(s.getDate() + 1); }
+  return s.toLocaleDateString('en-IN', {weekday: 'short', day: 'numeric', month: 'short', year: 'numeric'}); }
+function gantt() {
+  const sc = st.project.schedule, T = sc.tasks, W = 640, rowH = 16, left = 210, H = T.length * rowH + 30, D = sc.working_days;
+  const X = d => left + (W - left - 10) * d / D;
+  $('#gantt').innerHTML = `<h3>Construction programme · ${sc.working_days} working days (~${sc.months} months), finish ${esc(sc.finish)}</h3>
+    <div class="svgwrap"><svg viewBox="0 0 ${W} ${H}" style="min-width:0" font-family="system-ui" font-size="10">
+    ${T.map((t, i) => `<text x="4" y="${i * rowH + 12}" fill="${t.critical ? '#b91c1c' : '#334155'}">${esc(t.name.length > 38 ? t.name.slice(0, 37) + '…' : t.name)}</text>
+      <rect x="${X(t.start)}" y="${i * rowH + 3}" width="${Math.max(2, X(t.end) - X(t.start))}" height="${rowH - 6}" rx="2"
+        fill="${t.end <= M3.day ? '#94a3b8' : t.start <= M3.day ? '#f97316' : t.critical ? '#ef4444' : '#14b8a6'}"/>`).join('')}
+    <line x1="${X(M3.day)}" x2="${X(M3.day)}" y1="0" y2="${T.length * rowH}" stroke="#0f172a" stroke-width="1.5"/>
+    <text x="${left}" y="${H - 6}" fill="#64748b">${esc(sc.start)}</text><text x="${W - 10}" y="${H - 6}" text-anchor="end" fill="#64748b">${esc(sc.finish)}</text>
+    </svg></div><p class="muted">Red = critical path, orange = in progress, grey = done. ${esc(sc.note)}</p>`;
+}
+function explodeIndex(e) {
+  const k = e.kind, lv = e.level || 0;
+  if (k === 'footing') return -0.9;
+  if (k === 'plinth' || ((k === 'column' || k === 'beam') && lv === 0)) return -0.35;
+  if (k === 'column') return lv - 1;
+  if (k === 'beam' || k === 'slab') return lv - 1 + 0.55;
+  return lv;
 }
 function vis3d() {
-  if (!three.group) return; const lv = +$('#lvl3d').value, arch = $('#showArch').checked, str = $('#showStruct').checked, slab = $('#showSlab').checked;
+  if (!three.group) return;
+  const mode = M3.mode, gap = 5 * (+$('#slidex').value / 100);
+  if (mode !== 'model') {
+    const sc = st.project.schedule, ph = Object.fromEntries(sc.tasks.map(t => [t.id, t])), active = [];
+    if (!M3.hl) M3.hl = new three.T.MeshStandardMaterial({color: '#f97316', emissive: '#7c2d12', roughness: .6});
+    three.group.children.forEach(m => { const e = m.userData; if (!e?.kind) return;
+      m.position.y = e.z + e.h / 2; if (m.userData.mat) { m.material = m.userData.mat; }
+      if (mode === 'explode') { m.visible = e.kind !== 'floor' || true; m.position.y += explodeIndex(e) * gap; return; }
+      const t = ph[e.phase]; if (!t) { m.visible = M3.day >= sc.working_days; return; }
+      m.visible = M3.day >= t.start;
+      if (M3.day >= t.start && M3.day < t.end) { m.userData.mat ||= m.material; m.material = M3.hl; } });
+    if (mode === '4d') {
+      sc.tasks.forEach(t => { if (M3.day >= t.start && M3.day < t.end) active.push(t.name); });
+      $('#day4d').textContent = `Day ${M3.day} · ${dayDate(M3.day)}`;
+      $('#act4d').textContent = active.length ? 'Now: ' + active.join(' · ') : (M3.day >= sc.working_days ? 'Handed over' : '');
+    }
+    return;
+  }
+  three.group.children.forEach(m => { if (m.userData?.kind) { m.position.y = m.userData.z + m.userData.h / 2; if (m.userData.mat) m.material = m.userData.mat; } });
+  const lv = +$('#lvl3d').value, arch = $('#showArch').checked, str = $('#showStruct').checked, slab = $('#showSlab').checked;
   three.group.children.forEach(m => { const e = m.userData; if (!e?.kind) return;
     const isStr = ['column', 'beam', 'footing'].includes(e.kind);
     let v = isStr ? str : e.kind === 'slab' ? slab : arch;

@@ -54,3 +54,31 @@ def test_member_details_and_bbs_export():
     assert client.post("/api/detail/beam/NOPE", json=body).status_code == 404
     r = client.post("/api/export/bbs", json=body)
     assert r.status_code == 200 and b"Bar mark" in r.content
+
+
+def test_schedule_and_4d_ifc():
+    s = client.post("/api/layouts", json={"brief": BRIEF}).json()["schemes"][0]
+    body = {"brief": BRIEF, "scheme_id": s["id"]}
+    p = client.post("/api/project", json=body).json()
+    sc = p["schedule"]
+    assert 100 < sc["working_days"] < 400
+    ids = {t["id"]: t for t in sc["tasks"]}
+    for t in sc["tasks"]:
+        assert all(ids[a]["end"] + t["lag"] <= t["start"] for a in t["after"])
+    phases = {e["phase"] for e in p["model"]["elements"]}
+    assert {"F", "P", "C1", "S1", "M0"} <= phases and phases <= set(ids) | {"X"}
+    assert client.post("/api/export/schedule", json=body).status_code == 200
+    ifc = client.post("/api/export/ifc", json=body).content
+    assert b"IFCTASK(" in ifc and b"IFCWORKSCHEDULE(" in ifc and b"IFCRELASSIGNSTOPRODUCT(" in ifc
+
+
+def test_schedule_skips_sundays():
+    from datetime import date
+    from nexus.brief import Brief
+    from nexus.layout import generate
+    from nexus.project import build
+    b = Brief()
+    p = build(b, generate(b)[0]["id"])
+    for t in p["schedule"]["tasks"]:
+        assert date.fromisoformat(t["start_date"]).weekday() != 6
+        assert date.fromisoformat(t["end_date"]).weekday() != 6

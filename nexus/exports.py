@@ -12,7 +12,7 @@ from datetime import date
 from .drawing import LAYER_STYLE, Sheet, all_sheets, to_svg
 from .layout import transform_for
 
-_PDF_SAFE = str.maketrans({"Σ": "Sum ", "√": "sqrt", "−": "-", "τ": "tau", "•": "-", "φ": "Ø", "₹": "Rs ", "—": "-", "–": "-", "’": "'", "“": '"', "”": '"', "≤": "<=", "≥": ">="})
+_PDF_SAFE = str.maketrans({"→": "to", "Σ": "Sum ", "√": "sqrt", "−": "-", "τ": "tau", "•": "-", "φ": "Ø", "₹": "Rs ", "—": "-", "–": "-", "’": "'", "“": '"', "”": '"', "≤": "<=", "≥": ">="})
 
 
 def pdf_safe(s) -> str:
@@ -87,6 +87,7 @@ def to_ifc(project: dict, brief) -> bytes:
     import ifcopenshell.api.context
     import ifcopenshell.api.geometry
     import ifcopenshell.api.root
+    import ifcopenshell.api.sequence
     import ifcopenshell.api.spatial
     import ifcopenshell.api.unit
     api = ifcopenshell.api
@@ -114,6 +115,7 @@ def to_ifc(project: dict, brief) -> bytes:
            "plinth": ("IfcSlab", "BASESLAB"), "column": ("IfcColumn", "COLUMN"), "beam": ("IfcBeam", "BEAM"),
            "footing": ("IfcFooting", "PAD_FOOTING"), "door": ("IfcDoor", "DOOR"), "glass": ("IfcWindow", "WINDOW")}
     count = 0
+    by_phase = {}
     for e in project["model"]["elements"]:
         if e["kind"] == "floor":
             ifc_class, ptype = "IfcSpace", "INTERNAL"
@@ -139,7 +141,27 @@ def to_ifc(project: dict, brief) -> bytes:
             api.aggregate.assign_object(f, products=[el], relating_object=storeys[lvl])
         else:
             api.spatial.assign_container(f, products=[el], relating_structure=storeys[max(-1, min(lvl, brief.floors))])
+        by_phase.setdefault(e.get("phase"), []).append(el)
         count += 1
+    # 4D: work schedule with tasks linked to the elements they build (opens in BlenderBIM/Bonsai, Navisworks, Synchro)
+    sc = project.get("schedule")
+    if sc:
+        plan = api.sequence.add_work_plan(f, name="Construction plan")
+        ws = api.sequence.add_work_schedule(f, name="NEXUS construction programme", work_plan=plan)
+        made = {}
+        for t in sc["tasks"]:
+            task = api.sequence.add_task(f, work_schedule=ws, name=t["name"], identification=t["id"],
+                                         predefined_type="CONSTRUCTION")
+            tt = api.sequence.add_task_time(f, task=task)
+            api.sequence.edit_task_time(f, task_time=tt, attributes={
+                "ScheduleStart": t["start_date"] + "T08:00:00", "ScheduleFinish": t["end_date"] + "T17:00:00",
+                "ScheduleDuration": f"P{t['days']}D", "IsCritical": bool(t["critical"])})
+            made[t["id"]] = task
+            for el in by_phase.get(t["id"], []):
+                api.sequence.assign_product(f, relating_product=el, related_object=task)
+        for t in sc["tasks"]:
+            for a_ in t["after"]:
+                api.sequence.assign_sequence(f, relating_process=made[a_], related_process=made[t["id"]])
     with tempfile.NamedTemporaryFile(suffix=".ifc") as tmp:
         f.write(tmp.name)
         return open(tmp.name, "rb").read()
@@ -179,8 +201,9 @@ def to_pdf(project: dict, brief) -> bytes:
             sy = (self.h - 18 * mm) / (y1 - y0 + 2 * pad)
             s = min(sx, sy)
             den = round(1000 / (s / mm))
-            den = next((d for d in (10, 15, 20, 25, 30, 40, 50, 75, 100, 125, 150, 200, 250, 300, 400, 500) if d >= den), den)
-            s = 1000 / den * mm
+            if not getattr(self.sheet, "chart", False):      # drawings snap to a standard scale; charts fill the page
+                den = next((d for d in (10, 15, 20, 25, 30, 40, 50, 75, 100, 125, 150, 200, 250, 300, 400, 500) if d >= den), den)
+                s = 1000 / den * mm
 
             def P(p):
                 return ((p[0] - x0 + pad) * s, (p[1] - y0 + pad) * s)
@@ -188,7 +211,7 @@ def to_pdf(project: dict, brief) -> bytes:
             c.drawString(0, self.h - 8 * mm, pdf_safe(self.sheet.title))
             c.setFont("Helvetica", 9)
             c.setFillColor(colors.HexColor("#4b5563"))
-            c.drawString(0, self.h - 13 * mm, pdf_safe(self.sheet.subtitle + f"  ·  Scale 1:{den} on A3"))
+            c.drawString(0, self.h - 13 * mm, pdf_safe(self.sheet.subtitle + ("" if getattr(self.sheet, "chart", False) else f"  ·  Scale 1:{den} on A3")))
             for kind, layer, g in self.sheet.items:
                 stroke, sw, _ = LAYER_STYLE.get(layer, ("#000000", 0.18, None))
                 c.setLineWidth(max(0.3, sw * 1.6))
@@ -419,6 +442,8 @@ def to_pdf(project: dict, brief) -> bytes:
                         ["Solar", f"{mep['solar']['pv_kWp']} kWp PV ({mep['solar']['panels']} panels), {mep['solar']['water_heater_LPD']} LPD solar water heater"]],
                        widths=[40 * mm, 335 * mm]))
     story.append(PageBreak())
+    if project.get("schedule"):
+        story += [SheetFlow(gantt_sheet(project["schedule"]), fw, fh), PageBreak()]
     story.append(P_(f"Bill of quantities and cost estimate ({cost['quality']} specification)", H2))
     rows = [["Group", "Item", "Qty", "Unit", "Rate", "Amount"]]
     for it in cost["items"]:
@@ -483,6 +508,38 @@ def bbs_csv(project) -> bytes:
     return out.getvalue().encode("utf-8-sig")
 
 
+def gantt_sheet(sc) -> Sheet:
+    sh = Sheet("CONSTRUCTION PROGRAMME (4D)", f"{sc['working_days']} working days (~{sc['months']} months) · "
+                                              f"{sc['start']} to {sc['finish']} · red = critical path")
+    sh.chart = True
+    T = sc["tasks"]
+    D = sc["working_days"]
+    left, width, row = 9.0, 22.0, 0.55
+    n = len(T)
+    for i, t in enumerate(T):
+        y = (n - i) * row
+        sh.text((0, y), t["name"][:60], "TEXT", 0.22, anchor="start")
+        x0, x1 = left + width * t["start"] / D, left + width * t["end"] / D
+        sh.poly([(x0, y - 0.17), (x1, y - 0.17), (x1, y + 0.17), (x0, y + 0.17)], "ROOM",
+                fill="#ef4444" if t["critical"] else "#14b8a6")
+        sh.text((x1 + 0.1, y), f"{t['start_date'][5:]} → {t['end_date'][5:]}", "DIM", 0.18, anchor="start")
+    for m in range(0, D + 1, 30):
+        x = left + width * m / D
+        sh.line((x, 0), (x, (n + 0.6) * row), "DIM", dash=(0.1, 0.1))
+        sh.text((x, -0.1), f"day {m}", "DIM", 0.18)
+    return sh
+
+
+def schedule_csv(project) -> bytes:
+    out = io.StringIO()
+    w = csv.writer(out)
+    w.writerow(["ID", "Task", "Group", "Start", "Finish", "Working days", "Predecessors", "Critical", "Linked 3D phase"])
+    for t in project["schedule"]["tasks"]:
+        w.writerow([t["id"], t["name"], t["group"], t["start_date"], t["end_date"], t["days"], " ".join(t["after"]),
+                    "yes" if t["critical"] else "", t["phase"] or ""])
+    return out.getvalue().encode("utf-8-sig")
+
+
 def boq_csv(project) -> bytes:
     out = io.StringIO()
     w = csv.writer(out)
@@ -504,6 +561,7 @@ def to_zip(project: dict, brief) -> bytes:
         z.writestr("NEXUS-model.ifc", to_ifc(project, brief))
         z.writestr("NEXUS-boq.csv", boq_csv(project))
         z.writestr("NEXUS-bar-bending-schedule.csv", bbs_csv(project))
+        z.writestr("NEXUS-construction-schedule.csv", schedule_csv(project))
         for kind, typ, sh in detail_sheets(project):
             z.writestr(f"details/{kind}-{typ}.svg", to_svg(sh, px_per_m=170 if kind == "beam" else 110, pad=0.3))
         z.writestr("NEXUS-project.json", json.dumps(project, indent=1, default=str))
@@ -513,7 +571,8 @@ def to_zip(project: dict, brief) -> bytes:
                    "NEXUS Pro design package\n\n"
                    "NEXUS-design-report.pdf  drawings, schedules, compliance and cost (A3)\n"
                    "NEXUS-drawings.dxf       plans, elevation and framing plans in millimetres (AutoCAD/LibreCAD)\n"
-                   "NEXUS-model.ifc          IFC4 BIM model (open in BlenderBIM/Bonsai, FreeCAD, Revit, BIMvision)\n"
+                   "NEXUS-model.ifc          IFC4 BIM model with 4D work schedule (BlenderBIM/Bonsai, FreeCAD, Revit, BIMvision)\n"
+                   "NEXUS-construction-schedule.csv  4D programme: tasks, dates, predecessors, critical path\n"
                    "NEXUS-boq.csv            bill of quantities (Excel)\n"
                    "NEXUS-bar-bending-schedule.csv  bar bending schedule with cut lengths and weights\n"
                    "details/*.svg            reinforcement details for every beam, column and footing type\n"

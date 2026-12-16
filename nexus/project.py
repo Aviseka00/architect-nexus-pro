@@ -1,7 +1,7 @@
 """Full pipeline for one chosen scheme: structure, MEP, cost, 3D model."""
 from __future__ import annotations
 
-from . import VERSION, boq, mep, structure
+from . import VERSION, boq, mep, schedule, structure
 from .brief import Brief
 from .geometry import walls_with_openings
 from .layout import find, transform_for
@@ -21,8 +21,12 @@ def build(brief: Brief, scheme_id: str, rate_overrides: dict | None = None) -> d
         _CACHE[key] = (scheme, struct, services)
     scheme, struct, services = _CACHE[key]
     cost = boq.estimate(brief, scheme, struct, services, rate_overrides)
+    model = model3d(brief, scheme, struct)
+    plan = schedule.build(brief, scheme, struct, cost)
+    for el in model["elements"]:
+        el["phase"] = schedule.phase_of(el, brief.floors)
     return dict(version=VERSION, brief=brief.model_dump(), scheme=scheme, structure=struct, mep=services,
-                cost=cost, model=model3d(brief, scheme, struct),
+                cost=cost, model=model, schedule=plan,
                 disclaimer="Preliminary concept and engineering design generated automatically. It must be "
                            "reviewed, completed and signed by a licensed architect and structural engineer "
                            "before approval or construction.")
@@ -64,11 +68,16 @@ def model3d(brief: Brief, scheme: dict, struct: dict) -> dict:
     els.append(dict(kind="plinth", level=0, x=fp["x"] - 0.3, y=fp["y"] - 0.3, z=0, w=fp["w"] + 0.6, d=fp["d"] + 0.6, h=base - 0.02))
     from .layout import transform_for as _tf
     T = _tf(brief)
+    from .drawing import col_xy
+    foot = {f["column"]: f for f in struct["footings"]}
     for c in struct["columns"]:
-        from .drawing import col_xy
         b, h = col_xy(c, T)
-        els.append(dict(kind="column", level=0, x=c["x"] - b / 2, y=c["y"] - h / 2, z=-1.1, w=b, d=h,
-                        h=1.1 + base + brief.floors * H, id=c["id"]))
+        f = foot.get(c["id"])
+        z_top_footing = -f["founding_depth_m"] + f["depth_mm"] / 1000 if f else -1.1
+        segs = [(0, z_top_footing, base)] + [(k, base + (k - 1) * H, base + k * H) for k in range(1, brief.floors + 1)]
+        for k, z0, z1 in segs:      # one box per storey so the 4D sequence can build it storey by storey
+            els.append(dict(kind="column", level=k, x=c["x"] - b / 2, y=c["y"] - h / 2, z=round(z0, 4), w=b, d=h,
+                            h=round(z1 - z0 - (struct["slabs"]["thickness_mm"] / 1000 if k else 0), 4), id=c["id"]))
     from .layout import transform_for
     T = transform_for(brief)
     us = [g["pos"] for g in struct["grid"]["u"]]
