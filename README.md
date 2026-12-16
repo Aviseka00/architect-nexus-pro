@@ -13,7 +13,9 @@ Enter a plot and a few requirements; get a complete **preliminary** house design
 | Cost | Bill of quantities, editable rates, total and per-ft² cost, cement/steel/sand/aggregate/bricks |
 | Files | A3 PDF report (incl. load calculations, detail sheets, BBS), DXF drawings + details, IFC4 BIM model, BOQ CSV, BBS CSV, SVG sheets, ZIP of everything |
 | 4D | Construction programme (quantity-based durations, IS 456 curing/striking times, critical path) linked to every 3D element; play it in the viewer, read it as a Gantt, or open the IFC work schedule in BlenderBIM/Navisworks |
-| Viewer | Mobile-friendly web app with plans, 3D model, **4D build playback**, **exploded view**, structural details and downloads |
+| Presentation | Furnished dollhouse view standing on its own dimensioned plan, wood/tile/stone floors, soft shadows, **day and night** lighting, roof toggle, turntable, exploded **by layer** (slab · floors · furniture · walls · roof) or by floor |
+| Design | Every layout is also a short **editable text plan** (rename, resize, reorder, add rooms) that rebuilds the whole package; export to [ArchLang](https://archlang.uk) `.arch` |
+| Viewer | Mobile-friendly web app with plans, 3D model, **4D build playback**, structural details and downloads |
 
 > **Important:** everything is a preliminary design for planning, budgeting and discussion. Drawings must be
 > reviewed, completed and signed by a licensed architect and structural engineer before approval or construction.
@@ -63,6 +65,9 @@ Example brief:
 - `detailing.py` – reinforcement detail drawings and the bar bending schedule.
 - `mep.py`, `boq.py` – services and cost. Rates are indicative 2026 values; edit them in the app.
 - `schedule.py` – 4D construction programme and element phases.
+- `furniture.py` – door-aware furniture layout used by plans, 3D and the ArchLang export.
+- `plantext.py` – the editable text plan (export, parse with line-numbered errors, rebuild).
+- `archlang.py` – `.arch` export (rooms, outdoor parking/balconies, walls from rooms, openings, stair, furniture).
 - `drawing.py`, `exports.py` – one set of drawing primitives rendered to SVG, PDF and DXF; IFC via IfcOpenShell.
 
 ## Known limits
