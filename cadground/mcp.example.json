@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "cadground": {
+      "command": "npx",
+      "args": [
+        "--yes",
+        "cadground@latest",
+        "mcp"
+      ]
+    }
+  }
+}
