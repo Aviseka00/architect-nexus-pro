@@ -164,3 +164,21 @@ def project_audit(req:EngineeringRequest):
 @app.post("/project/package")
 def project_package(req:EngineeringRequest):
     return Response(package(selected(req),req.thickness,req.finish,req.live),media_type="application/zip",headers={"Content-Disposition":"attachment; filename=nexus-project.zip"})
+
+from building import building_frame
+class BuildingRequest(EngineeringRequest):
+    E: float=Field(25,gt=0,le=500)
+    A: float=Field(.09,gt=0,le=10)
+    I: float=Field(.000675,gt=0,le=10)
+    gravity: float=Field(100,ge=0,le=10000)
+    lateral: float=Field(10,ge=-10000,le=10000)
+@app.post("/civil/building")
+def building_api(req:BuildingRequest):
+    return building_frame(selected(req),req.E,req.A,req.I,req.gravity,req.lateral)
+@app.get("/health/solver")
+def solver_health():
+    a=portal(4,3,25,.09,.000675,40,5)
+    rx=sum(v[0] for v in a["reactions_kN_kNm"])
+    ry=sum(v[1] for v in a["reactions_kN_kNm"])
+    passed=abs(rx+5)<1e-6 and abs(ry-40)<1e-6 and a["free_residual_N"]<1e-5
+    return {"passed":passed,"horizontal_reaction_kN":rx,"vertical_reaction_kN":ry,"residual_N":a["free_residual_N"]}
