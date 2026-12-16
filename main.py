@@ -156,3 +156,11 @@ class PortalRequest(BaseModel):
 def portal_api(p:PortalRequest):
     try: return portal(p.span,p.height,p.E,p.A,p.I,p.vertical,p.horizontal)
     except (ValueError,ArithmeticError) as e: raise HTTPException(422,str(e))
+
+from infinity import audit, package
+@app.post("/project/audit")
+def project_audit(req:EngineeringRequest):
+    return audit(selected(req))
+@app.post("/project/package")
+def project_package(req:EngineeringRequest):
+    return Response(package(selected(req),req.thickness,req.finish,req.live),media_type="application/zip",headers={"Content-Disposition":"attachment; filename=nexus-project.zip"})
