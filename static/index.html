@@ -29,7 +29,7 @@ details summary{cursor:pointer;color:var(--accent);font-weight:600;margin-top:10
 .scheme{flex:0 0 240px;scroll-snap-align:start;text-align:left;border:2px solid var(--line);border-radius:var(--r);padding:12px;background:#fff}
 .scheme[aria-pressed=true]{border-color:var(--accent);background:#f0fdfa;color:var(--ink)}
 .scheme b{font-size:15px}.scheme .svgwrap svg{min-width:0}.scheme{min-width:0}.pill{display:inline-block;font-size:11.5px;padding:2px 8px;border-radius:999px;background:#e2e8f0;margin:3px 3px 0 0}
-.pill.ok{background:#dcfce7;color:#166534}.pill.warn{background:#fef3c7;color:#92400e}.pill.bad{background:#fee2e2;color:#991b1b}
+.pill.ok{background:#dcfce7;color:#166534}#sheet.hFURN .L-FURN,#sheet.hDIM .L-DIM,#sheet.hGRID .L-GRID,#sheet.hGRID .L-COLUMN,#sheet.hTEXT .L-TEXT,#sheet.hTEXT .L-ROOMTEXT,#sheet.hOPEN .L-DOOR,#sheet.hOPEN .L-WINDOW,#sheet.hOPEN .L-GLASS{display:none}#sheet.measuring{cursor:crosshair}#sheet.measuring svg{touch-action:none}.cadbar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 8px}.cadbar button{padding:7px 10px}.cadbar .toggle{font-size:13px}.styles{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}.stylec{text-align:left;border:2px solid var(--line);border-radius:12px;padding:12px;background:#fff}.stylec[aria-pressed=true]{border-color:var(--accent);background:#f0fdfa;color:var(--ink)}.sw{display:flex;gap:4px;margin:8px 0 6px}.sw i{flex:1;height:26px;border-radius:6px;border:1px solid rgba(0,0,0,.08)}.ubar{display:inline-block;width:64px;height:8px;border-radius:4px;background:#e2e8f0;vertical-align:middle;margin-right:6px;overflow:hidden}.ubar i{display:block;height:100%}.verdict{padding:12px;border-radius:12px;font-weight:650;margin-bottom:10px}.verdict.ok{background:#dcfce7;color:#166534}.verdict.bad{background:#fee2e2;color:#991b1b}.pill.warn{background:#fef3c7;color:#92400e}.pill.bad{background:#fee2e2;color:#991b1b}
 .tabs{display:flex;gap:6px;overflow-x:auto;position:sticky;top:0;background:var(--bg);padding:8px 0;z-index:5}
 .tabs button{flex:0 0 auto}
 .svgwrap{overflow:auto;border:1px solid var(--line);border-radius:12px;background:#fff;max-height:78vh;touch-action:pan-x pan-y pinch-zoom}
@@ -102,6 +102,7 @@ footer{max-width:1180px;margin:0 auto;padding:10px 14px 40px;color:var(--muted);
   <nav class="tabs" id="tabs">
     <button type="button" data-t="plans" aria-pressed="true">Plans</button>
     <button type="button" data-t="three">3D</button>
+    <button type="button" data-t="interiors">Interiors</button>
     <button type="button" data-t="design">Edit plan</button>
     <button type="button" data-t="structure">Structure</button>
     <button type="button" data-t="services">Services</button>
@@ -111,6 +112,15 @@ footer{max-width:1180px;margin:0 auto;padding:10px 14px 40px;color:var(--muted);
   <div class="card" data-panel="plans">
     <div class="kpis" id="kpis"></div>
     <div class="row" style="margin:12px 0" id="sheetBar"></div>
+    <div class="cadbar" id="cadbar">
+      <button type="button" data-z="-1" aria-label="Zoom out">−</button><button type="button" data-z="0">Fit</button><button type="button" data-z="1" aria-label="Zoom in">+</button>
+      <button type="button" id="measureBtn" aria-pressed="false">📏 Measure</button><button type="button" id="measureClr" class="hidden">Clear</button>
+      <span class="muted" style="font-size:12.5px">Layers:</span>
+      <label class="toggle"><input type="checkbox" data-l="FURN" checked> Furniture</label><label class="toggle"><input type="checkbox" data-l="DIM" checked> Dimensions</label>
+      <label class="toggle"><input type="checkbox" data-l="GRID" checked> Grid &amp; columns</label><label class="toggle"><input type="checkbox" data-l="TEXT" checked> Labels</label>
+      <label class="toggle"><input type="checkbox" data-l="OPEN" checked> Doors &amp; windows</label>
+    </div>
+    <div id="measureOut" class="muted" style="min-height:1.2em;margin-bottom:6px"></div>
     <div class="svgwrap" id="sheet"></div>
     <h3>Checks</h3>
     <div id="checks"></div>
@@ -122,6 +132,8 @@ footer{max-width:1180px;margin:0 auto;padding:10px 14px 40px;color:var(--muted);
       <label class="toggle"><input type="checkbox" id="pRoof"> Roof</label>
       <label class="toggle"><input type="checkbox" id="pPlan" checked> Plan</label>
       <label class="toggle"><input type="checkbox" id="pSpin"> Spin</label>
+      <select id="style3d" style="width:auto" aria-label="Interior style"></select>
+      <select id="roomcam" style="width:auto" aria-label="Walk into a room"></select>
     </div>
     <div id="ctl4d" class="hidden" style="margin-bottom:8px">
       <div class="row"><button type="button" id="play4d">▶ Play</button><b id="day4d" style="font-size:14px"></b></div>
@@ -147,6 +159,7 @@ footer{max-width:1180px;margin:0 auto;padding:10px 14px 40px;color:var(--muted);
     <div class="row" style="margin-top:8px"><button type="button" class="primary" id="rebuild" style="width:auto;margin:0">Rebuild</button><button type="button" id="resetplan">Reset to layout</button></div>
     <pre id="planmsg" class="status" style="white-space:pre-wrap"></pre>
   </div>
+  <div class="card hidden" data-panel="interiors"><div id="interiors"></div></div>
   <div class="card hidden" data-panel="structure"><div id="structure"></div></div>
   <div class="card hidden" data-panel="services"><div id="services"></div></div>
   <div class="card hidden" data-panel="cost"><div id="cost"></div></div>
@@ -179,7 +192,7 @@ footer{max-width:1180px;margin:0 auto;padding:10px 14px 40px;color:var(--muted);
 <script type="module">
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
-const st = {schemes: [], sel: 0, project: null, sheet: 0, rates: {}};
+const st = {schemes: [], sel: 0, project: null, sheet: 0, rates: {}, style: 'modern'};
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const inr = v => '₹' + Math.round(v).toLocaleString('en-IN');
 const lakh = v => '₹' + (v / 1e5).toFixed(1) + ' lakh';
@@ -303,20 +316,129 @@ function renderAll() {
   $('#checks').innerHTML = `<ul class="notes">${s.issues.map(i => `<li>${esc(i)}</li>`).join('') || '<li>No open issues.</li>'}</ul>
     <div class="tablewrap"><table><tr><th>Element</th><th>Level</th><th>Zone</th><th>Vastu</th></tr>${s.vastu.map(v => `<tr><td>${esc(v.room)}</td><td>${v.level}</td><td>${esc(v.zone)}</td><td>${esc(v.verdict)} (${v.score})</td></tr>`).join('')}</table></div>
     <p class="muted">NBC 2016 room checks: ${s.nbc.length - nbcBad.length}/${s.nbc.length} rooms meet minimum area, width and daylight.</p>`;
-  renderStructure(); renderServices(); renderCost();
+  renderStructure(); renderServices(); renderCost(); renderInteriors();
   if (three.ready) build3d();
 }
 $('#sheetBar').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; st.sheet = +b.dataset.i;
   $$('#sheetBar button').forEach(x => x.setAttribute('aria-pressed', x === b)); showSheet(); });
-function showSheet() { $('#sheet').innerHTML = st.project.sheets[st.sheet].svg; }
+const CAD = {zoom: 1, measure: false, pts: [], marks: [], snaps: []};
+function showSheet() { $('#sheet').innerHTML = st.project.sheets[st.sheet].svg; CAD.marks = []; CAD.pts = []; $('#measureOut').textContent = '';
+  $('#measureClr').classList.add('hidden'); applyZoom(); collectSnaps(); }
+function applyZoom() { const svg = $('#sheet svg'); if (!svg) return; svg.style.width = (CAD.zoom * 100) + '%'; svg.style.minWidth = (560 * CAD.zoom) + 'px'; }
+function collectSnaps() {   // wall, column and plot corners to snap measurements to
+  const svg = $('#sheet svg'); CAD.snaps = []; if (!svg) return;
+  svg.querySelectorAll('.L-WALL,.L-COLUMN,.L-PLOT,.L-SETBACK,.L-PARAPET,.L-STAIR').forEach(el => {
+    if (el.tagName === 'line') CAD.snaps.push([+el.getAttribute('x1'), +el.getAttribute('y1')], [+el.getAttribute('x2'), +el.getAttribute('y2')]);
+    else (el.getAttribute('points') || '').trim().split(/\s+/).forEach(p => { const [x, y] = p.split(',').map(Number); if (isFinite(x)) CAD.snaps.push([x, y]); });
+  });
+}
+const ftin = m => { const t = m / 0.3048, f = Math.floor(t), i = Math.round((t - f) * 12); return i === 12 ? `${f + 1}′0″` : `${f}′${i}″`; };
+function svgPt(e) { const svg = $('#sheet svg'), pt = svg.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY;
+  const q = pt.matrixTransform(svg.getScreenCTM().inverse()), tol = 12 / svg.getScreenCTM().a; let best = null, bd = tol;
+  for (const [x, y] of CAD.snaps) { const d = Math.hypot(x - q.x, y - q.y); if (d < bd) { bd = d; best = [x, y]; } }
+  return best ? {x: best[0], y: best[1], snap: true} : {x: q.x, y: q.y, snap: false}; }
+function drawMarks() {
+  const svg = $('#sheet svg'); if (!svg) return; svg.querySelector('#mg')?.remove();
+  const ppm = +svg.dataset.ppm, fs = 0.28 * ppm, NS = 'http://www.w3.org/2000/svg', g = document.createElementNS(NS, 'g'); g.id = 'mg';
+  const pts = [...CAD.marks.flat(), ...CAD.pts];
+  let h = CAD.marks.map(([a, b]) => { const d = Math.hypot(b.x - a.x, b.y - a.y) / ppm, mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+    return `<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="#e11d48" stroke-width="${ppm * .03}"/>
+      <rect x="${mx - fs * 3.3}" y="${my - fs * .85}" width="${fs * 6.6}" height="${fs * 1.7}" rx="${fs * .3}" fill="#e11d48"/>
+      <text x="${mx}" y="${my}" font-size="${fs}" fill="#fff" text-anchor="middle" dominant-baseline="middle" font-weight="700">${d.toFixed(2)} m · ${ftin(d)}</text>`; }).join('');
+  h += pts.map(p => `<circle cx="${p.x}" cy="${p.y}" r="${ppm * .07}" fill="${p.snap ? '#e11d48' : '#fff'}" stroke="#e11d48" stroke-width="${ppm * .025}"/>`).join('');
+  g.innerHTML = h; svg.appendChild(g);
+}
+$('#sheet').addEventListener('click', e => {
+  if (!CAD.measure || !$('#sheet svg')) return;
+  const p = svgPt(e); CAD.pts.push(p);
+  if (CAD.pts.length === 2) { const [a, b] = CAD.pts, ppm = +$('#sheet svg').dataset.ppm, d = Math.hypot(b.x - a.x, b.y - a.y) / ppm,
+      dx = Math.abs(b.x - a.x) / ppm, dy = Math.abs(b.y - a.y) / ppm;
+    CAD.marks.push(CAD.pts); CAD.pts = []; $('#measureClr').classList.remove('hidden');
+    $('#measureOut').textContent = `Distance ${d.toFixed(3)} m (${ftin(d)}) · Δx ${dx.toFixed(2)} m · Δy ${dy.toFixed(2)} m`; }
+  else $('#measureOut').textContent = p.snap ? 'Snapped to a corner. Tap the second point.' : 'Tap the second point.';
+  drawMarks();
+});
+$('#cadbar').addEventListener('click', e => { const b = e.target.closest('button'); if (!b || b.dataset.z === undefined) return;
+  const z = +b.dataset.z; CAD.zoom = z === 0 ? 1 : Math.min(6, Math.max(0.5, CAD.zoom * (z > 0 ? 1.5 : 1 / 1.5))); applyZoom(); });
+$('#cadbar').addEventListener('change', e => { const l = e.target.dataset.l; if (l) $('#sheet').classList.toggle('h' + l, !e.target.checked); });
+$('#measureBtn').onclick = () => { CAD.measure = !CAD.measure; $('#measureBtn').setAttribute('aria-pressed', CAD.measure);
+  $('#sheet').classList.toggle('measuring', CAD.measure); CAD.pts = []; drawMarks();
+  $('#measureOut').textContent = CAD.measure ? 'Tap two points on the drawing. Points snap to wall and column corners.' : ''; };
+$('#measureClr').onclick = () => { CAD.marks = []; CAD.pts = []; drawMarks(); $('#measureOut').textContent = ''; $('#measureClr').classList.add('hidden'); };
 
 function table(head, rows) {
   return `<div class="tablewrap"><table><tr>${head.map(h => `<th>${esc(h)}</th>`).join('')}</tr>${rows.map(r => `<tr>${r.map(c => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</table></div>`;
 }
-const ST = {view: 'summary', details: {}};
+function renderInteriors() {
+  const I = st.project.interiors; if (!I) return; if (!I.styles[st.style]) st.style = I.default;
+  const S = I.styles[st.style], sc = I.schedules[st.style];
+  $('#interiors').innerHTML = `<h2>Interior design</h2><p class="muted">Pick a style. The finish schedule, quantities and the 3D presentation all follow it.</p>
+    <div class="styles" id="stylePick">${Object.entries(I.styles).map(([k, v]) => `<button type="button" class="stylec" data-s="${k}" aria-pressed="${k === st.style}">
+      <b>${esc(v.name)}</b><div class="sw">${v.swatches.map(w => `<i title="${esc(w.name)}" style="background:${w.hex}"></i>`).join('')}</div>
+      <small class="muted">${esc(v.blurb)}</small></button>`).join('')}</div>
+    <div class="row" style="margin:12px 0"><button type="button" id="see3d">See ${esc(S.name)} in 3D</button></div>
+    <div class="kpis">${kpi('Ceiling', S.ceiling)}${kpi('Lighting', S.lighting)}${kpi('Kitchen', S.kitchen)}${kpi('Wardrobes', S.wardrobe)}</div>
+    <h3>Room finish schedule</h3>${table(['Level', 'Room', 'Area m²', 'Floor', 'Walls', 'Feature', 'Ceiling', 'Lighting', 'Joinery'],
+      sc.rows.map(r => [r.level === 0 ? 'Ground' : 'L' + r.level, r.room, r.area_m2.toFixed(1), r.floor, r.walls, r.feature || '–', r.ceiling, r.lighting, r.joinery || '–']))}
+    <h3>Interior quantities</h3>${table(['Item', 'Unit', 'Quantity'], sc.quantities.map(q => [q.item, q.unit, q.qty]))}
+    <p class="muted">Paint areas allow for door and window openings. Get rates from your interior contractor; quantities are from the drawn plan.</p>`;
+  $('#stylePick').onclick = e => { const b = e.target.closest('button'); if (!b) return; setStyle(b.dataset.s); };
+  $('#see3d').onclick = () => $('[data-t=three]').click();
+}
+function setStyle(k) { st.style = k; renderInteriors(); if (three.ready && three.group) { applyStyle(); vis3d(); } if ($('#style3d')) $('#style3d').value = k; }
+const ST = {view: 'checks', details: {}, filter: 'all'};
+function htable(head, rows) {   // rows of pre-escaped HTML cells
+  return `<div class="tablewrap"><table><tr>${head.map(h => `<th>${esc(h)}</th>`).join('')}</tr>${rows.map(r => `<tr>${r.map(c => `<td>${c}</td>`).join('')}</tr>`).join('')}</table></div>`;
+}
+const ubar = u => { if (u == null) return '–'; const c = u > 1 ? 'var(--bad)' : u > 0.9 ? 'var(--warn)' : 'var(--ok)';
+  return `<span class="ubar"><i style="width:${Math.min(100, u * 100)}%;background:${c}"></i></span>${u.toFixed(2)}`; };
+const spill = x => `<span class="pill ${x === 'fail' ? 'bad' : x === 'tight' ? 'warn' : 'ok'}">${x === 'fail' ? 'Fails' : x === 'tight' ? 'Tight' : 'OK'}</span>`;
+const pct = (p, lo, hi) => `${p.toFixed(2)} %${(p < lo - 1e-6 || (hi && p > hi)) ? ' <span class="pill bad">out of range</span>' : ''}`;
+function engView(el) {
+  const e = st.project.engineering, sm = e.summary, f = ST.filter;
+  const keep = rows => f === 'all' ? rows : rows.filter(x => x.status !== 'ok');
+  const names = {beams: 'Beams', columns: 'Columns', footings: 'Footings', slabs: 'Slabs'};
+  el.innerHTML = `<div class="verdict ${e.ok ? 'ok' : 'bad'}">${e.ok ? '✓ ' : '⚠ '}${esc(e.verdict)}</div>
+    <div class="kpis">${Object.entries(sm).map(([k, v]) => kpi(names[k], `${v.count - v.fail}/${v.count} pass · max ${v.max_utilisation.toFixed(2)}`)).join('')}
+      ${kpi('Steel intensity', `${e.intensity.steel_kg_per_m3} kg/m³`)}${kpi('Concrete', `${e.intensity.concrete_m3} m³ · ${e.mix.grade}`)}</div>
+    <p class="muted">${esc(e.legend)}</p>
+    <h3>Whole-building checks</h3>${htable(['Check', 'Value', 'Limit', 'Utilisation', ''], e.global_checks.map(g =>
+      [esc(g.item), esc(g.value), esc(g.limit), ubar(g.utilisation), g.ok ? spill('ok') : g.advisory ? '<span class="pill warn">Advisory</span>' : spill('fail')]))}
+    <h3>Governing members</h3>${htable(['Group', 'Governing member', 'Governed by', 'Utilisation', 'Tight', 'Fail'], Object.entries(sm).map(([k, v]) =>
+      [names[k], esc(v.governing), esc(v.governs), ubar(v.max_utilisation), v.tight, v.fail]))}
+    <div class="row" id="engf" style="margin:12px 0 4px">${[['all', 'All members'], ['attn', 'Only tight / failing']].map(([k, t]) =>
+      `<button type="button" data-f="${k}" aria-pressed="${f === k}">${t}</button>`).join('')}</div>
+    <h3>Beams · steel % and utilisation</h3>${htable(['Beam', 'Size mm', 'Span m', 'Steel % bottom / top', 'Bending', 'Shear', 'Deflection', 'Overall', ''],
+      keep(e.beams).map(b => [esc(b.id), b.size, b.span_m, `${pct(b.pt_bottom, b.pt_min, b.pt_max)} / ${pct(b.pt_top, b.pt_min, b.pt_max)}`,
+        ubar(b.util_bending), ubar(b.util_shear), ubar(b.util_deflection), ubar(b.utilisation), spill(b.status) + (b.note ? ' ' + esc(b.note) : '')]))}
+    <h3>Columns</h3>${htable(['Column', 'Storey', 'Size mm', 'Bars', 'Pu kN', 'Mux / Muy kNm', 'Steel %', 'Slenderness', 'P-M interaction', ''],
+      keep(e.columns).map(c => [esc(c.id), esc(c.storey), c.size, esc(c.bars), c.Pu_kN, `${c.Mux_kNm} / ${c.Muy_kNm}`, pct(c.pt, c.pt_min, c.pt_max),
+        `${c.slenderness} ${c.short ? '(short)' : '(slender)'}`, ubar(c.utilisation), spill(c.status)]))}
+    <h3>Footings</h3>${htable(['Footing', 'Size', 'Bars', 'Pressure / SBC kPa', 'Seismic kPa', 'Steel %', 'Bearing', ''],
+      keep(e.footings).map(x => [esc(x.id), esc(x.size), esc(x.bars), `${x.pressure_kPa} / ${x.sbc_kPa}`, x.seismic_kPa, pct(x.pt, x.pt_min),
+        ubar(x.utilisation), spill(x.status)]))}
+    <h3>Slabs</h3>${htable(['Panel', 'Span m', 'Type', 'Short-span bars', 'Steel %', 'Deflection', ''],
+      keep(e.slabs).map(x => [esc(x.id), x.span, x.type, esc(x.bars), pct(x.pt, x.pt_min), ubar(x.utilisation), spill(x.status)]))}
+    <h3>Steel limits used</h3>${table(['Member', 'Minimum', 'Maximum'], e.limits.map(l => [l.member, l.min, l.max]))}`;
+  $('#engf').onclick = ev => { const b = ev.target.closest('button'); if (!b) return; ST.filter = b.dataset.f; engView(el); };
+}
+function mixView(el) {
+  const m = st.project.engineering.mix, q = m.per_m3, sb = m.site_batching.per_bag_cement;
+  el.innerHTML = `<div class="kpis">${kpi('Grade', m.grade)}${kpi('Mix by weight', m.ratio_by_weight)}${kpi('Water / cement', m.w_c)}
+      ${kpi('Cement', `${q.cement_kg} kg/m³ · ${m.cement_bags_per_m3} bags`)}${kpi('Target mean strength', m.target_mean_MPa + ' MPa')}${kpi('Slump', m.slump_mm + ' mm')}</div>
+    ${m.grade_note ? `<p class="disclaimer">${esc(m.grade_note)}</p>` : ''}
+    <p class="muted">${esc(m.method)} · ${esc(m.exposure)} exposure · ${esc(m.cement_type)} · ${m.max_aggregate_mm} mm aggregate · ${esc(m.fine_aggregate)}</p>
+    <h3>Quantities for 1 m³ of concrete</h3>${table(['Material', 'kg'], [['Cement', q.cement_kg], ['Water', q.water_kg],
+      ['Fine aggregate (sand)', q.fine_aggregate_kg], ['Coarse aggregate (20 mm)', q.coarse_aggregate_kg]])}
+    <h3>On site, per 50 kg bag of cement</h3>${table(['Material', 'Quantity'], [['Sand', sb.sand_kg + ' kg'], ['20 mm aggregate', sb.aggregate_kg + ' kg'],
+      ['Water', sb.water_litres + ' litres']])}<p class="muted">${esc(m.site_batching.note)}</p>
+    <h3>Code checks</h3>${htable(['Check', 'Value', 'Limit', ''], m.checks.map(c => [esc(c.item), esc(c.value), esc(c.limit), spill(c.ok ? 'ok' : 'fail')]))}
+    <h3>Nominal mixes for reference</h3>${table(['Grade', 'Cement : sand : aggregate', 'Use'], m.nominal_references.map(n => [n.grade, n.ratio, n.use]))}
+    <h3>Curing and testing</h3><ul class="notes"><li>${esc(m.curing)}</li><li>${esc(m.testing)}</li></ul>`;
+}
 function renderStructure() {
   const s = st.project.structure;
-  const views = [['summary', 'Summary'], ['loads', 'Load calculations'], ['beams', 'Beams'], ['columns', 'Columns'], ['footings', 'Footings'],
+  const views = [['checks', 'Engineering checks'], ['mix', 'Concrete mix'], ['summary', 'Summary'], ['loads', 'Load calculations'], ['beams', 'Beams'], ['columns', 'Columns'], ['footings', 'Footings'],
     ['slabs', 'Slabs'], ['seismic', 'Seismic & drift'], ['bbs', 'Bar bending schedule']];
   $('#structure').innerHTML = `<h2>Structural design (preliminary)</h2>
     <div class="row" id="stnav" style="margin-bottom:10px">${views.map(([k, t]) => `<button type="button" data-v="${k}" aria-pressed="${k === ST.view}">${t}</button>`).join('')}</div>
@@ -328,6 +450,8 @@ function renderStructure() {
 const kpi = (k, v) => `<div class="kpi"><small>${esc(k)}</small><b>${esc(v)}</b></div>`;
 function stView() {
   const s = st.project.structure, el = $('#stbody'), v = ST.view, z = s.seismic, cl = s.calc;
+  if (v === 'checks') { engView(el); return; }
+  if (v === 'mix') { mixView(el); return; }
   if (v === 'summary') {
     el.innerHTML = `<div class="kpis">${kpi('Analysis', `3D frame · ${s.analysis.nodes} nodes · ${s.analysis.members} members`)}${kpi('Load combinations', s.analysis.combinations)}
       ${kpi('Materials', `${s.materials.concrete} / ${s.materials.steel}`)}${kpi('Slab', s.slabs.thickness_mm + ' mm')}
@@ -506,6 +630,11 @@ function canvasTex(kind) {
     g.fillStyle = '#d6d3d1'; g.fillRect(0, 0, 256, 256); g.fillStyle = '#a8a29e';
     for (let y = 0; y < 8; y++) for (let x = 0; x < 4; x++) g.fillRect(x * 64 + (y % 2) * 32, y * 32, 62, 30);
   }
+  const im = g.getImageData(0, 0, 256, 256), d = im.data; let sum = 0;     // to neutral grey; the style tint gives the colour
+  for (let i = 0; i < d.length; i += 4) sum += .299 * d[i] + .587 * d[i + 1] + .114 * d[i + 2];
+  const k = 238 / (sum / (d.length / 4));
+  for (let i = 0; i < d.length; i += 4) { const v = Math.min(255, (.299 * d[i] + .587 * d[i + 1] + .114 * d[i + 2]) * k); d[i] = d[i + 1] = d[i + 2] = v; }
+  g.putImageData(im, 0, 0);
   const t = new T.CanvasTexture(c); t.wrapS = t.wrapT = T.RepeatWrapping; t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4;
   return t;
 }
@@ -537,6 +666,8 @@ function setup3d() {
   addEventListener('resize', resize3d);
   ['lvl3d', 'showArch', 'showStruct', 'showSlab', 'pRoof', 'pPlan'].forEach(id => $('#' + id).addEventListener('change', vis3d));
   $('#pSpin').addEventListener('change', e => { ctl.autoRotate = e.target.checked; });
+  $('#style3d').addEventListener('change', e => setStyle(e.target.value));
+  $('#roomcam').addEventListener('change', e => roomView(e.target.value));
   (function loop() { requestAnimationFrame(loop); ctl.update(); renderer.render(scene, cam); })();
 }
 function resize3d() {
@@ -615,6 +746,36 @@ function furnMats() {
     gold: S('#d4a017', .4, .5), terracotta: S('#b45309', .8), leaf: S('#4d7c0f', .9), marble: S('#f3f1ec', .35)};
 }
 
+const BASETINT = {wood: '#c58f5c', tile: '#e5e7eb', marble: '#f3f1ec', paver: '#d6d3d1'};
+function styleFloor(zone) {   // [texture key, tint] for a room kind in the current style
+  const sc = st.project.interiors?.schedules?.[st.style]; const r = sc && sc.rows.find(x => x.kind === zone);
+  if (r) return [r.floor_tex, r.floor_tint]; const k = FLOORMAT[zone] || 'marble'; return [k, BASETINT[k]];
+}
+function floorMat(e) {
+  const {T} = three, [key, tint] = styleFloor(e.zone), t = three.tex[key].clone(); t.needsUpdate = true;
+  const sc = key === 'wood' ? 1.2 : key === 'paver' ? 1.5 : 1.0; t.repeat.set(e.w / sc, e.d / sc);
+  return new T.MeshStandardMaterial({map: t, color: tint, roughness: key === 'marble' ? .3 : key === 'wood' ? .6 : .75});
+}
+function applyStyle() {
+  const P = st.project.interiors?.styles?.[st.style]?.palette; if (!P) return; const M = furnMats();
+  [['wood', P.wood], ['woodDark', P.woodDark], ['fabric', P.fabric], ['fabric2', P.fabric2], ['cushion', P.cushion], ['gold', P.metal]].forEach(([k, c]) => M[k].color.set(c));
+  three.floorMats = [];
+  three.group.children.forEach(m => { const e = m.userData; if (e?.kind !== 'floor') return;
+    if (e.present) e.present.dispose(); e.present = floorMat(e); three.floorMats.push(e.present); });
+}
+function roomView(id) {
+  const p = st.project, {T} = three;
+  if (!id) { three.cam.fov = 40; three.cam.updateProjectionMatrix(); setMode('present'); return; }
+  const r = p.scheme.rooms.find(x => String(x.id) === id); if (!r) return;
+  const H = p.brief.floor_height_m, y = .45 + r.level * H;
+  if (M3.mode !== 'present') setMode('present');
+  $('#lvl3d').value = String(r.level); three.lvlSet = true; $('#pRoof').checked = false;
+  const cx = r.x + r.w / 2, cz = -(r.y + r.d / 2);
+  three.cam.fov = 68; three.cam.updateProjectionMatrix();
+  three.ctl.target.set(cx, y + 1.0, cz);
+  three.cam.position.set(r.x + 0.3, y + 1.6, -(r.y + 0.3));          // stand in a corner at eye height
+  vis3d(); $('#vlabel').textContent = `${r.name} · ${(r.w * r.d).toFixed(1)} m² · ${p.interiors?.styles?.[st.style]?.name || ''}`;
+}
 function build3d() {
   const {T, scene} = three, p = st.project; if (!p) return;
   if (three.group) scene.remove(three.group);
@@ -631,11 +792,8 @@ function build3d() {
     m.position.set(e.x + e.w / 2, e.z + e.h / 2, -(e.y + e.d / 2));
     m.castShadow = !['floor', 'glass'].includes(e.kind); m.receiveShadow = true;
     m.userData = e; m.userData.model = m.material;
-    if (e.kind === 'floor') {           // textured presentation floor
-      const key = FLOORMAT[e.zone] || 'marble', t = three.tex[key].clone(); t.needsUpdate = true;
-      const sc = key === 'wood' ? 1.2 : key === 'paver' ? 1.5 : 1.0; t.repeat.set(e.w / sc, e.d / sc);
-      m.userData.present = new T.MeshStandardMaterial({map: t, roughness: key === 'marble' ? .35 : .75}); (three.floorMats ||= []).push(m.userData.present);
-    } else if (['wall', 'parapet'].includes(e.kind)) m.userData.present = three.wallMat;
+    if (e.kind === 'floor') { m.userData.present = floorMat(e); three.floorMats.push(m.userData.present); }   // textured presentation floor
+    else if (['wall', 'parapet'].includes(e.kind)) m.userData.present = three.wallMat;
     else if (e.kind === 'glass') m.userData.present = three.glassMat;
     g.add(m);
   }
@@ -678,6 +836,12 @@ function build3d() {
   const fp = p.scheme.footprint, c = new T.Vector3(fp.x + fp.w / 2, 1.2 * fl, -(fp.y + fp.d / 2));
   const span = Math.max(fp.w, fp.d, 3 * fl) * (three.cam.aspect < 1 ? 2.0 : 1.2);
   M3.cam0 = new T.Vector3(c.x + span * 0.55, c.y + span * 1.05, c.z + span * 0.75); M3.tgt0 = c.clone();
+  const I = p.interiors;
+  if (I) $('#style3d').innerHTML = Object.entries(I.styles).map(([k, v]) => `<option value="${k}"${k === st.style ? ' selected' : ''}>🎨 ${esc(v.name)}</option>`).join('');
+  $('#roomcam').innerHTML = '<option value="">👁 Overview</option>' + p.scheme.rooms.filter(r => r.w * r.d >= 4 && !['Passage', 'Stair', 'Dress'].includes(r.kind))
+    .map(r => `<option value="${esc(r.id)}">Inside: ${esc(r.name)}${fl > 1 ? (r.level ? ' (L' + r.level + ')' : ' (ground)') : ''}</option>`).join('');
+  three.cam.fov = 40; three.cam.updateProjectionMatrix();
+  applyStyle();
   setMode(M3.mode);
 }
 function setMode(mode) {
@@ -693,7 +857,8 @@ function setMode(mode) {
   if (mode === '4d') { const sc = st.project.schedule; $('#slide4d').max = sc.working_days; gantt(); }
   vis3d();
 }
-$('#mode3d').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setMode(b.dataset.v); });
+$('#mode3d').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return;
+  $('#roomcam').value = ''; three.cam.fov = 40; three.cam.updateProjectionMatrix(); setMode(b.dataset.v); });
 $('#daynight').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return;
   $$('#daynight button').forEach(x => x.setAttribute('aria-pressed', x === b)); M3.night = b.dataset.v === 'night'; vis3d(); });
 $('#xby').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return;
@@ -746,7 +911,7 @@ function lighting(present) {
   scene.background = new T.Color(night ? '#0b1736' : present ? '#eef2f6' : '#eef6fb');
   three.hemi.intensity = night ? .45 : 1.5; three.hemi.color.set(night ? '#7f9cf5' : '#ffffff'); three.sun.intensity = night ? .08 : present ? 2.2 : 1.4;
   three.sun.castShadow = present;
-  three.wallMat.color.set(night ? '#5b7bd6' : '#f8fafc');
+  three.wallMat.color.set(night ? '#5b7bd6' : (st.project.interiors?.styles?.[st.style]?.palette.wall || '#f8fafc'));
   (three.floorMats || []).forEach(m => { m.emissive.set(night ? '#ff9a3c' : '#000000'); m.emissiveIntensity = night ? .22 : 0; });
   three.glassMat.emissive.set(night ? '#ffb347' : '#000000'); three.glassMat.emissiveIntensity = night ? 1.2 : 0;
   if (three.paperMat) three.paperMat.color.set(night ? '#4a6bc4' : '#ffffff');

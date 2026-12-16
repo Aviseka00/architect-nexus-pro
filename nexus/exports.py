@@ -376,6 +376,46 @@ def to_pdf(project: dict, brief) -> bytes:
         story.append(table([["Joint", "Direction", "ΣMc kNm", "ΣMb kNm", "Ratio", "OK"]] +
                            [[r_["joint"], r_["direction"], str(r_["sum_Mc"]), str(r_["sum_Mb"]), str(r_["ratio"]),
                              "yes" if r_["ok"] else "NO"] for r_ in sc["rows"]]))
+    eng = project.get("engineering")
+    if eng:
+        story.append(PageBreak())
+        story.append(P_(f"Engineering checks: {eng['verdict']}", H2))
+        story.append(P_(eng["legend"], BODY))
+        story.append(table([["Check", "Value", "Limit", "Utilisation", "OK"]] +
+                           [[g["item"], g["value"], g["limit"], "-" if g["utilisation"] is None else f"{g['utilisation']:.2f}",
+                             "yes" if g["ok"] else ("advisory" if g.get("advisory") else "NO")] for g in eng["global_checks"]]))
+        names = dict(beams="Beams", columns="Columns", footings="Footings", slabs="Slabs")
+        story.append(table([["Group", "Members", "Pass", "Tight", "Max utilisation", "Governing member", "Governed by"]] +
+                           [[names[k], str(v["count"]), str(v["count"] - v["fail"]), str(v["tight"]), f"{v['max_utilisation']:.2f}",
+                             v["governing"], v["governs"]] for k, v in eng["summary"].items()]))
+        rows = [["Beam", "Size", "Steel % bot / top", "Bending", "Shear", "Deflection", "Status"]]
+        rows += [[b["id"], b["size"], f"{b['pt_bottom']:.2f} / {b['pt_top']:.2f}", f"{b['util_bending']:.2f}", f"{b['util_shear']:.2f}",
+                  f"{b['util_deflection']:.2f}", b["status"]] for b in eng["beams"]]
+        story.append(P_("Beam utilisation and steel percentage", H2))
+        story.append(table(rows))
+        rows = [["Column", "Storey", "Size", "Bars", "Steel %", "Slenderness", "Interaction", "Status"]]
+        rows += [[c["id"], c["storey"], c["size"], c["bars"], f"{c['pt']:.2f}", str(c["slenderness"]), f"{c['utilisation']:.2f}",
+                  c["status"]] for c in eng["columns"]]
+        story.append(P_("Column utilisation and steel percentage", H2))
+        story.append(table(rows))
+        rows = [["Footing", "Size", "Pressure / SBC kPa", "Seismic kPa", "Steel %", "Bearing", "Status"]]
+        rows += [[x["id"], x["size"], f"{x['pressure_kPa']} / {x['sbc_kPa']}", str(x["seismic_kPa"]), f"{x['pt']:.2f}",
+                  f"{x['utilisation']:.2f}", x["status"]] for x in eng["footings"]]
+        story.append(P_("Footing utilisation", H2))
+        story.append(table(rows))
+        m = eng["mix"]
+        q = m["per_m3"]
+        story.append(P_(f"Concrete mix design: {m['grade']} - {m['ratio_by_weight']} by weight, w/c {m['w_c']}", H2))
+        story.append(P_(f"{m['method']}. {m['exposure'].capitalize()} exposure, slump {m['slump_mm']} mm, {m['max_aggregate_mm']} mm "
+                        f"aggregate, target mean strength {m['target_mean_MPa']} MPa. {m['grade_note']}", BODY))
+        sb = m["site_batching"]["per_bag_cement"]
+        story.append(table([["Per m³", "Cement kg", "Water kg", "Sand kg", "20 mm aggregate kg", "Bags"],
+                            ["Design mix", str(q["cement_kg"]), str(q["water_kg"]), str(q["fine_aggregate_kg"]),
+                             str(q["coarse_aggregate_kg"]), str(m["cement_bags_per_m3"])],
+                            ["Per 50 kg bag", "50", f"{sb['water_litres']} L", str(sb["sand_kg"]), str(sb["aggregate_kg"]), "1"]]))
+        story.append(table([["Check", "Value", "Limit", "OK"]] + [[c["item"], c["value"], c["limit"], "yes" if c["ok"] else "NO"]
+                                                                  for c in m["checks"]]))
+        story.append(P_(m["curing"] + " " + m["testing"], BODY))
     story.append(PageBreak())
     story.append(P_("Column schedule", H2))
     rows = [["Column", "Size (mm)", "Storey", "Pu (kN)", "Main bars", "Steel %", "Ratio", "Ties"]]
