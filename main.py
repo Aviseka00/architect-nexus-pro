@@ -182,3 +182,8 @@ def solver_health():
     ry=sum(v[1] for v in a["reactions_kN_kNm"])
     passed=abs(rx+5)<1e-6 and abs(ry-40)<1e-6 and a["free_residual_N"]<1e-5
     return {"passed":passed,"horizontal_reaction_kN":rx,"vertical_reaction_kN":ry,"residual_N":a["free_residual_N"]}
+
+from architecture import generate as generate_architecture
+@app.post("/architecture/model")
+def architecture_model(req:EngineeringRequest):
+    return generate_architecture(selected(req))
