@@ -14,4 +14,13 @@ class EngineTests(unittest.TestCase):
         with zipfile.ZipFile(io.BytesIO(package(s,150,1,2))) as z:
             self.assertIn("concept.dxf",z.namelist())
             self.assertEqual(json.loads(z.read("project.json"))["scheme"]["id"],s["id"])
+    def test_architecture(self):
+        from architecture import generate
+        s=design(Project(width=40,depth=60,facing="North",floors=2,vastu=.8))["schemes"][0]
+        a=generate(s)
+        self.assertEqual(a["units"],"m")
+        self.assertEqual(len({e["id"] for e in a["elements"]}),len(a["elements"]))
+        self.assertTrue(all(min(e["size"])>0 for e in a["elements"]))
+        self.assertTrue({"wall","window","slab","ceiling"} <= {e["kind"] for e in a["elements"]})
 if __name__=="__main__":unittest.main()
+
