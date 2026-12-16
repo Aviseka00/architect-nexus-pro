@@ -1,0 +1,410 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>NEXUS Pro · House design</title>
+<meta name="description" content="Enter your plot and get floor plans, structural design, services and cost - automatically.">
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--ink:#0f172a;--muted:#64748b;--line:#e2e8f0;--accent:#0f766e;--accent2:#14b8a6;--warn:#b45309;--bad:#b91c1c;--ok:#15803d;--r:14px}
+*{box-sizing:border-box}html,body{margin:0}body{background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+header{background:linear-gradient(120deg,#0f766e,#115e59 60%,#134e4a);color:#fff;padding:18px 16px 22px}
+header h1{margin:0;font-size:22px;letter-spacing:.5px}header p{margin:4px 0 0;color:#ccfbf1;font-size:13.5px}
+main{max-width:1180px;margin:0 auto;padding:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:16px;margin:12px 0;box-shadow:0 1px 2px rgba(15,23,42,.04)}
+h2{font-size:16px;margin:0 0 10px}h3{font-size:14px;margin:14px 0 6px;color:#334155}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}@media(min-width:760px){.grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+label{display:block;font-size:12.5px;color:var(--muted);margin-bottom:4px}
+input,select,textarea{width:100%;font:inherit;padding:10px;border:1px solid #cbd5e1;border-radius:10px;background:#fff;color:var(--ink)}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--accent2);border-color:transparent}
+.seg{display:flex;gap:6px;flex-wrap:wrap}.seg button{flex:1;min-width:56px}
+button{font:inherit;cursor:pointer;border-radius:10px;border:1px solid #cbd5e1;background:#fff;padding:10px 12px;color:var(--ink)}
+button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:#fff}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:650;width:100%;padding:13px;font-size:16px;margin-top:14px}
+button.primary:disabled{opacity:.6}
+.toggle{display:flex;align-items:center;gap:8px;padding:10px;border:1px solid #cbd5e1;border-radius:10px;background:#fff}
+.toggle input{width:auto}
+details summary{cursor:pointer;color:var(--accent);font-weight:600;margin-top:10px}
+.schemes{display:flex;gap:10px;overflow-x:auto;padding-bottom:6px;scroll-snap-type:x mandatory}
+.scheme{flex:0 0 240px;scroll-snap-align:start;text-align:left;border:2px solid var(--line);border-radius:var(--r);padding:12px;background:#fff}
+.scheme[aria-pressed=true]{border-color:var(--accent);background:#f0fdfa;color:var(--ink)}
+.scheme b{font-size:15px}.scheme .svgwrap svg{min-width:0}.scheme{min-width:0}.pill{display:inline-block;font-size:11.5px;padding:2px 8px;border-radius:999px;background:#e2e8f0;margin:3px 3px 0 0}
+.pill.ok{background:#dcfce7;color:#166534}.pill.warn{background:#fef3c7;color:#92400e}.pill.bad{background:#fee2e2;color:#991b1b}
+.tabs{display:flex;gap:6px;overflow-x:auto;position:sticky;top:0;background:var(--bg);padding:8px 0;z-index:5}
+.tabs button{flex:0 0 auto}
+.svgwrap{overflow:auto;border:1px solid var(--line);border-radius:12px;background:#fff;max-height:78vh;touch-action:pan-x pan-y pinch-zoom}
+.svgwrap svg{display:block;width:100%;height:auto;min-width:560px}
+.kpis{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}@media(min-width:760px){.kpis{grid-template-columns:repeat(4,1fr)}}
+.kpi{background:#f8fafc;border:1px solid var(--line);border-radius:12px;padding:10px;min-width:0}.kpi small{color:var(--muted);display:block;font-size:12px}.kpi b{font-size:15px;overflow-wrap:anywhere}@media(min-width:760px){.kpi b{font-size:18px}}
+table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top}th{background:#f1f5f9;position:sticky;top:0}
+.tablewrap{overflow:auto;max-height:60vh;border:1px solid var(--line);border-radius:10px}
+.notes li{margin:4px 0}.muted{color:var(--muted);font-size:13px}
+#viewer{height:62vh;min-height:320px;border-radius:12px;overflow:hidden;background:linear-gradient(#e0f2fe,#f8fafc);position:relative}
+#viewer canvas{display:block;width:100%;height:100%;touch-action:none}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.row>*{flex:0 0 auto}
+.downloads{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}@media(min-width:760px){.downloads{grid-template-columns:repeat(3,1fr)}}
+.downloads button{text-align:left}.downloads small{display:block;color:var(--muted);font-size:12px}
+.bar{height:10px;border-radius:6px;background:var(--accent2)}
+.status{font-size:13px;color:var(--muted);margin-top:8px;min-height:18px}
+.err{color:var(--bad)}.disclaimer{font-size:12.5px;color:#7c2d12;background:#fff7ed;border:1px solid #fed7aa;border-radius:10px;padding:10px}
+.hidden{display:none!important}
+footer{max-width:1180px;margin:0 auto;padding:10px 14px 40px;color:var(--muted);font-size:12.5px}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+</head>
+<body>
+<header>
+  <h1>NEXUS Pro</h1>
+  <p>Enter your plot. Get floor plans, Vastu and NBC checks, RCC structural design, services, cost and CAD/BIM files.</p>
+</header>
+<main>
+<section class="card" id="briefCard">
+  <h2>1 · Your plot and house</h2>
+  <div class="grid">
+    <div><label for="pw">Plot width (along road)</label><input id="pw" type="number" inputmode="decimal" value="30" min="1" step="0.5"></div>
+    <div><label for="pd">Plot depth</label><input id="pd" type="number" inputmode="decimal" value="40" min="1" step="0.5"></div>
+    <div><label>Unit</label><div class="seg" id="unit"><button type="button" data-v="ft" aria-pressed="true">feet</button><button type="button" data-v="m">metres</button></div></div>
+    <div><label>Road is on the</label><div class="seg" id="facing"><button type="button" data-v="North">N</button><button type="button" data-v="East" aria-pressed="true">E</button><button type="button" data-v="South">S</button><button type="button" data-v="West">W</button></div></div>
+    <div><label for="floors">Floors</label><select id="floors"><option value="1">Ground only (G)</option><option value="2" selected>G + 1</option><option value="3">G + 2</option></select></div>
+    <div><label for="beds">Bedrooms</label><select id="beds"><option>1</option><option>2</option><option selected>3</option><option>4</option><option>5</option><option>6</option></select></div>
+    <div><label for="parking">Covered car parking</label><select id="parking"><option value="0">None</option><option value="1" selected>1 car</option><option value="2">2 cars</option></select></div>
+    <div><label for="quality">Finish quality</label><select id="quality"><option value="basic">Basic</option><option value="standard" selected>Standard</option><option value="premium">Premium</option></select></div>
+    <div><label for="city">City</label><select id="city"></select></div>
+    <div><label for="soil">Soil</label><select id="soil"><option value="soft">Soft (clay/filled)</option><option value="medium" selected>Medium (stiff soil)</option><option value="hard">Hard (dense/murrum)</option><option value="rock">Rock</option></select></div>
+    <label class="toggle"><input id="vastu" type="checkbox" checked> Follow Vastu</label>
+    <label class="toggle"><input id="puja" type="checkbox" checked> Puja room</label>
+  </div>
+  <details>
+    <summary>Local rules (optional)</summary>
+    <p class="muted">Leave blank to use typical values. Check your authority's bye-laws for the real numbers.</p>
+    <div class="grid">
+      <div><label for="sbF">Front setback (m)</label><input id="sbF" type="number" step="0.1" placeholder="auto"></div>
+      <div><label for="sbR">Rear setback (m)</label><input id="sbR" type="number" step="0.1" placeholder="auto"></div>
+      <div><label for="sbL">Left setback (m)</label><input id="sbL" type="number" step="0.1" placeholder="auto"></div>
+      <div><label for="sbRt">Right setback (m)</label><input id="sbRt" type="number" step="0.1" placeholder="auto"></div>
+      <div><label for="cov">Max ground coverage (%)</label><input id="cov" type="number" value="75" min="20" max="100"></div>
+      <div><label for="far">Max FAR</label><input id="far" type="number" value="2.0" step="0.05" min="0.2" max="5"></div>
+      <div><label for="fh">Floor height (m)</label><input id="fh" type="number" value="3.0" step="0.05" min="2.9" max="3.6"></div>
+      <div><label for="zone">Seismic zone</label><select id="zone"><option value="">From city</option><option>II</option><option>III</option><option>IV</option><option>V</option></select></div>
+    </div>
+  </details>
+  <button class="primary" id="go">Design my house</button>
+  <div class="status" id="status" role="status"></div>
+</section>
+
+<section class="card hidden" id="schemesCard">
+  <h2>2 · Pick a layout</h2>
+  <div class="schemes" id="schemes"></div>
+</section>
+
+<section id="projectCard" class="hidden">
+  <nav class="tabs" id="tabs">
+    <button type="button" data-t="plans" aria-pressed="true">Plans</button>
+    <button type="button" data-t="three">3D</button>
+    <button type="button" data-t="structure">Structure</button>
+    <button type="button" data-t="services">Services</button>
+    <button type="button" data-t="cost">Cost</button>
+    <button type="button" data-t="files">Downloads</button>
+  </nav>
+  <div class="card" data-panel="plans">
+    <div class="kpis" id="kpis"></div>
+    <div class="row" style="margin:12px 0" id="sheetBar"></div>
+    <div class="svgwrap" id="sheet"></div>
+    <h3>Checks</h3>
+    <div id="checks"></div>
+  </div>
+  <div class="card hidden" data-panel="three">
+    <div class="row" style="margin-bottom:8px">
+      <select id="lvl3d" style="width:auto"></select>
+      <label class="toggle"><input type="checkbox" id="showArch" checked> Walls</label>
+      <label class="toggle"><input type="checkbox" id="showStruct" checked> Frame</label>
+      <label class="toggle"><input type="checkbox" id="showSlab"> Slabs</label>
+    </div>
+    <div id="viewer"><div class="status" id="v3status" style="padding:12px">Loading 3D…</div></div>
+    <p class="muted">Drag to orbit, pinch or scroll to zoom. Footings and columns are shown below ground.</p>
+  </div>
+  <div class="card hidden" data-panel="structure"><div id="structure"></div></div>
+  <div class="card hidden" data-panel="services"><div id="services"></div></div>
+  <div class="card hidden" data-panel="cost"><div id="cost"></div></div>
+  <div class="card hidden" data-panel="files">
+    <h2>Downloads</h2>
+    <div class="downloads">
+      <button type="button" data-f="pdf"><b>Design report (PDF)</b><small>Drawings, schedules, checks, BOQ · A3</small></button>
+      <button type="button" data-f="dxf"><b>CAD drawings (DXF)</b><small>AutoCAD / LibreCAD, millimetres</small></button>
+      <button type="button" data-f="ifc"><b>BIM model (IFC4)</b><small>Revit, BlenderBIM, FreeCAD, BIMvision</small></button>
+      <button type="button" data-f="csv"><b>Bill of quantities (CSV)</b><small>Opens in Excel / Sheets</small></button>
+      <button type="button" data-f="zip"><b>Everything (ZIP)</b><small>PDF + DXF + IFC + CSV + SVG + JSON</small></button>
+      <button type="button" data-f="json"><b>Project data (JSON)</b><small>For developers</small></button>
+    </div>
+    <div class="status" id="dlstatus"></div>
+    <h3>AI second opinion (optional)</h3>
+    <p class="muted" id="aistatus">Checking…</p>
+    <textarea id="notes" rows="3" maxlength="3000" placeholder="Anything the reviewers should know: family needs, budget, site conditions…"></textarea>
+    <div class="row" style="margin-top:8px"><input id="access" type="password" autocomplete="off" placeholder="Access code" style="width:200px"><button type="button" id="review">Ask for review</button></div>
+    <h3>Architect</h3><pre id="architect" style="white-space:pre-wrap;font:inherit" class="muted"></pre>
+    <h3>Critic</h3><pre id="critic" style="white-space:pre-wrap;font:inherit" class="muted"></pre>
+  </div>
+  <p class="disclaimer" id="disclaimer"></p>
+</section>
+</main>
+<footer>NEXUS Pro produces preliminary designs. Have a licensed architect and structural engineer review, complete and sign the drawings before you apply for approval or build.</footer>
+
+<script type="module">
+const $ = s => document.querySelector(s);
+const $$ = s => [...document.querySelectorAll(s)];
+const st = {schemes: [], sel: 0, project: null, sheet: 0, rates: {}};
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const inr = v => '₹' + Math.round(v).toLocaleString('en-IN');
+const lakh = v => '₹' + (v / 1e5).toFixed(1) + ' lakh';
+
+function seg(id) {
+  const el = $('#' + id);
+  el.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return;
+    el.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); });
+  return () => el.querySelector('[aria-pressed=true]').dataset.v;
+}
+const unit = seg('unit'), facing = seg('facing');
+
+async function api(path, body) {
+  const r = await fetch(path, body ? {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)} : {});
+  if (!r.ok) {
+    let msg = 'Request failed (' + r.status + ')';
+    try { const j = await r.json(); msg = typeof j.detail === 'string' ? j.detail : (j.detail?.[0]?.msg || msg); } catch {}
+    throw new Error(msg);
+  }
+  return r;
+}
+
+function brief() {
+  const num = id => { const v = $('#' + id).value; return v === '' ? null : +v; };
+  const sb = ['sbF', 'sbR', 'sbL', 'sbRt'].map(num);
+  const b = {plot_width: num('pw'), plot_depth: num('pd'), unit: unit(), facing: facing(), floors: +$('#floors').value,
+    bedrooms: +$('#beds').value, parking: +$('#parking').value, puja: $('#puja').checked, vastu: $('#vastu').checked,
+    city: $('#city').value, soil: $('#soil').value, quality: $('#quality').value, floor_height_m: num('fh') ?? 3.0,
+    max_coverage: (num('cov') ?? 75) / 100, max_far: num('far') ?? 2.0};
+  if ($('#zone').value) b.seismic_zone = $('#zone').value;
+  if (sb.some(v => v !== null)) b.setbacks_m = {front: sb[0] ?? 1.5, rear: sb[1] ?? 1.0, left: sb[2] ?? 0.6, right: sb[3] ?? 0.6};
+  return b;
+}
+
+async function init() {
+  try {
+    const o = await (await api('/api/options')).json();
+    $('#city').innerHTML = o.cities.map(c => `<option${c === 'Bengaluru' ? ' selected' : ''}>${esc(c)}</option>`).join('');
+  } catch (e) { $('#status').textContent = e.message; }
+  try {
+    const a = await (await api('/ai/status')).json();
+    $('#aistatus').textContent = `Groq ${a.groq ? 'ready' : 'not configured'} · Gemini ${a.gemini ? 'ready' : 'not configured'} · access code ${a.protected ? 'required' : 'not set on server'}`;
+  } catch { $('#aistatus').textContent = 'AI review unavailable'; }
+}
+
+$('#go').onclick = async () => {
+  const b = $('#go');
+  b.disabled = true; $('#status').className = 'status'; $('#status').textContent = 'Designing layouts…';
+  try {
+    const j = await (await api('/api/layouts', {brief: brief()})).json();
+    st.schemes = j.schemes; st.brief = brief();
+    $('#status').textContent = `${j.schemes.length} layouts · seismic zone ${j.zone} · setbacks F ${j.setbacks.front} / R ${j.setbacks.rear} / L ${j.setbacks.left} / R ${j.setbacks.right} m`;
+    renderSchemes(); $('#schemesCard').classList.remove('hidden');
+    await select(0);
+    $('#schemesCard').scrollIntoView({behavior: 'smooth'});
+  } catch (e) { $('#status').className = 'status err'; $('#status').textContent = e.message; }
+  finally { b.disabled = false; }
+};
+
+function renderSchemes() {
+  $('#schemes').innerHTML = st.schemes.map((s, i) => {
+    const sc = s.scores, issues = s.issues.length;
+    return `<button type="button" class="scheme" data-i="${i}" aria-pressed="${i === st.sel}">
+      <b>Layout ${i + 1}</b> <span class="muted">${s.areas.builtup_ft2} ft²</span><br>
+      <span class="pill ${sc.vastu >= 80 ? 'ok' : sc.vastu >= 60 ? 'warn' : 'bad'}">Vastu ${Math.round(sc.vastu)}</span>
+      <span class="pill ${sc.compliance >= 100 ? 'ok' : 'bad'}">NBC ${Math.round(sc.compliance)}%</span>
+      <span class="pill ${sc.access ? 'ok' : 'bad'}">${sc.access ? 'All rooms reachable' : 'Access issue'}</span>
+      ${issues ? `<span class="pill warn">${issues} note${issues > 1 ? 's' : ''}</span>` : ''}
+      <div class="svgwrap" style="margin-top:8px;max-height:150px;pointer-events:none">${s.plans[0]}</div></button>`;
+  }).join('');
+}
+$('#schemes').addEventListener('click', e => { const b = e.target.closest('.scheme'); if (b) select(+b.dataset.i); });
+
+async function select(i, rates) {
+  st.sel = i; renderSchemesSel();
+  const s = st.schemes[i];
+  $('#status').textContent = 'Engineering the structure, services and cost…';
+  try {
+    const p = await (await api('/api/project', {brief: st.brief, scheme_id: s.id, rates: rates || null})).json();
+    st.project = p; st.sheet = 0;
+    $('#projectCard').classList.remove('hidden');
+    renderAll(); $('#status').textContent = 'Done. Pick a tab below.';
+  } catch (e) { $('#status').className = 'status err'; $('#status').textContent = e.message; }
+}
+function renderSchemesSel() { $$('.scheme').forEach((b, k) => b.setAttribute('aria-pressed', k === st.sel)); }
+
+$('#tabs').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  $$('#tabs button').forEach(x => x.setAttribute('aria-pressed', x === b));
+  $$('[data-panel]').forEach(p => p.classList.toggle('hidden', p.dataset.panel !== b.dataset.t));
+  if (b.dataset.t === 'three') show3d();
+});
+
+function renderAll() {
+  const p = st.project, s = p.scheme, c = p.cost, str = p.structure;
+  $('#disclaimer').textContent = p.disclaimer;
+  $('#kpis').innerHTML = [
+    ['Built-up area', `${s.areas.builtup_ft2} ft² · ${s.areas.builtup_m2} m²`], ['Estimated cost', `${lakh(c.total)} · ${inr(c.per_ft2)}/ft²`],
+    ['Vastu score', `${s.scores.vastu}/100`], ['Coverage / FAR', `${Math.round(s.areas.coverage * 100)}% / ${s.areas.far}`],
+    ['Structure', `${str.materials.concrete} RCC frame, ${str.columns.length} columns`], ['Seismic', `Zone ${str.seismic.zone}, base shear ${str.seismic.u.VB_kN} kN`],
+    ['Steel / cement', `${c.material_summary.steel_tonnes} t / ${c.material_summary.cement_bags} bags`], ['Electrical', `${p.mep.electrical.demand_kW} kW, ${p.mep.electrical.supply}`],
+  ].map(([k, v]) => `<div class="kpi"><small>${esc(k)}</small><b>${esc(v)}</b></div>`).join('');
+  $('#sheetBar').innerHTML = p.sheets.map((sh, i) => `<button type="button" data-i="${i}" aria-pressed="${i === st.sheet}">${esc(sh.title.replace(' PLAN', '').toLowerCase())}</button>`).join('');
+  showSheet();
+  const nbcBad = s.nbc.filter(x => !x.ok);
+  $('#checks').innerHTML = `<ul class="notes">${s.issues.map(i => `<li>${esc(i)}</li>`).join('') || '<li>No open issues.</li>'}</ul>
+    <div class="tablewrap"><table><tr><th>Element</th><th>Level</th><th>Zone</th><th>Vastu</th></tr>${s.vastu.map(v => `<tr><td>${esc(v.room)}</td><td>${v.level}</td><td>${esc(v.zone)}</td><td>${esc(v.verdict)} (${v.score})</td></tr>`).join('')}</table></div>
+    <p class="muted">NBC 2016 room checks: ${s.nbc.length - nbcBad.length}/${s.nbc.length} rooms meet minimum area, width and daylight.</p>`;
+  renderStructure(); renderServices(); renderCost();
+  if (three.ready) build3d();
+}
+$('#sheetBar').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; st.sheet = +b.dataset.i;
+  $$('#sheetBar button').forEach(x => x.setAttribute('aria-pressed', x === b)); showSheet(); });
+function showSheet() { $('#sheet').innerHTML = st.project.sheets[st.sheet].svg; }
+
+function table(head, rows) {
+  return `<div class="tablewrap"><table><tr>${head.map(h => `<th>${esc(h)}</th>`).join('')}</tr>${rows.map(r => `<tr>${r.map(c => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</table></div>`;
+}
+function renderStructure() {
+  const s = st.project.structure, z = s.seismic;
+  $('#structure').innerHTML = `<h2>RCC frame design (preliminary)</h2>
+    <div class="kpis">
+      <div class="kpi"><small>Materials</small><b>${esc(s.materials.concrete)} / ${esc(s.materials.steel)}</b></div>
+      <div class="kpi"><small>Slab</small><b>${s.slabs.thickness_mm} mm</b></div>
+      <div class="kpi"><small>Seismic zone / Ah</small><b>${esc(z.zone)} / ${z.u.Ah}</b></div>
+      <div class="kpi"><small>Base shear</small><b>${z.u.VB_kN} / ${z.v.VB_kN} kN</b></div>
+    </div>
+    <p class="muted">${esc(z.system)}. Loads: dead ${esc(JSON.stringify(s.loads.dead_kPa))} kPa, live ${esc(JSON.stringify(s.loads.live_kPa))} kPa. Spans ${esc(s.grid.spans_u.join(', '))} × ${esc(s.grid.spans_v.join(', '))} m.</p>
+    <h3>Columns</h3>${table(['Column', 'Size mm', 'Storey', 'Pu kN', 'Bars', 'Ties'], s.columns.flatMap(c => c.storeys.map(x => [c.id, `${c.b_mm}×${c.h_mm}`, x.name, x.Pu_kN, x.bars, x.ties])))}
+    <h3>Beams</h3>${table(['Beam', 'Span m', 'Size mm', 'Mu+ / Mu− kNm', 'Bottom', 'Top', 'Stirrups'], s.beams.map(b => [b.id, b.span_m, `${b.b_mm}×${b.D_mm}`, `${b.Mu_sag_kNm} / ${b.Mu_hog_kNm}`, b.bottom, b.top, b.stirrups]))}
+    <h3>Footings</h3>${table(['Footing', 'Load kN', 'Size m', 'Depth mm', 'Bars', 'Pressure / SBC kPa'], s.footings.map(f => [f.id, f.service_load_kN, `${f.size_m}×${f.size_m}`, f.depth_mm, f.bars, `${f.bearing_pressure_kPa} / ${f.sbc_kPa}`]))}
+    <h3>Slab panels</h3>${table(['Level', 'Panel', 'lx × ly m', 'Type', 'Short bottom', 'Long bottom', 'Top at supports'], s.slabs.panels.map(p => [p.level, p.cell, `${p.lx} × ${p.ly}`, p.type, p.short_bottom, p.long_bottom, p.top_at_supports]))}
+    <h3>Stair</h3><p>${esc(s.stair.type)}: ${s.stair.risers_per_floor} risers × ${s.stair.riser_mm} mm, tread ${s.stair.tread_mm} mm, waist ${s.stair.waist_mm} mm, ${esc(s.stair.main_bars)}.</p>
+    <h3>Engineer's notes</h3><ul class="notes">${s.notes.map(n => `<li>${esc(n)}</li>`).join('')}</ul>`;
+}
+function renderServices() {
+  const m = st.project.mep, e = m.electrical, p = m.plumbing;
+  $('#services').innerHTML = `<h2>Electrical</h2>
+    <div class="kpis"><div class="kpi"><small>Points</small><b>${e.total_points}</b></div><div class="kpi"><small>Demand</small><b>${e.demand_kW} kW</b></div>
+    <div class="kpi"><small>Supply</small><b>${esc(e.supply)}</b></div><div class="kpi"><small>Main switch</small><b>${esc(e.main_switch)}</b></div></div>
+    <h3>Circuits</h3>${table(['Circuit', 'Count', 'Cable', 'MCB'], e.circuits.map(c => [c.type, c.count, c.cable, c.mcb]))}
+    <h3>Points by room</h3>${table(['Room', 'Level', 'Lights', 'Fans', '6 A', '16 A', 'Note'], e.rooms.map(r => [r.room, r.level, r.lights, r.fans, r.sockets_6A, r.power_16A, r.note]))}
+    <p class="muted">${esc(e.earthing)}. ${esc(e.note)}</p>
+    <h2 style="margin-top:16px">Water and drainage</h2>
+    <div class="kpis"><div class="kpi"><small>Daily demand</small><b>${p.demand_L_per_day} L</b></div><div class="kpi"><small>Overhead tank</small><b>${p.overhead_tank_L} L</b></div>
+    <div class="kpi"><small>Sump</small><b>${p.sump_L} L</b></div><div class="kpi"><small>Solar PV</small><b>${m.solar.pv_kWp} kWp</b></div></div>
+    ${table(['Item', 'Specification'], Object.entries(p.pipes).map(([k, v]) => [k.replace(/_/g, ' '), v]))}
+    <p class="muted">${esc(p.sewage)}. Rainwater: ${m.rainwater.recharge_volume_L} L recharge for ${m.rainwater.roof_area_m2} m² roof (${esc(m.rainwater.basis)}). Solar water heater ${m.solar.water_heater_LPD} LPD.</p>`;
+}
+function renderCost() {
+  const c = st.project.cost, max = Math.max(...c.summary.map(s => s.amount));
+  $('#cost').innerHTML = `<h2>Cost estimate · ${esc(c.quality)}</h2>
+    <div class="kpis"><div class="kpi"><small>Total</small><b>${lakh(c.total)}</b></div><div class="kpi"><small>Per ft²</small><b>${inr(c.per_ft2)}</b></div>
+    <div class="kpi"><small>Steel</small><b>${c.material_summary.steel_tonnes} t</b></div><div class="kpi"><small>Cement</small><b>${c.material_summary.cement_bags} bags</b></div></div>
+    <h3>Summary</h3>${c.summary.map(s => `<div style="margin:6px 0"><div class="row" style="justify-content:space-between"><span>${esc(s.group)}</span><b>${inr(s.amount)}</b></div><div class="bar" style="width:${Math.max(2, 100 * s.amount / max)}%"></div></div>`).join('')}
+    <h3>Bill of quantities</h3><p class="muted">Change any rate to your local price and press Recalculate.</p>
+    <div class="tablewrap"><table><tr><th>Item</th><th>Qty</th><th>Unit</th><th>Rate ₹</th><th>Amount</th></tr>
+    ${c.items.map(it => `<tr><td>${esc(it.item)}</td><td>${it.qty.toLocaleString('en-IN')}</td><td>${esc(it.unit)}</td><td><input data-k="${esc(it.key)}" type="number" inputmode="decimal" value="${it.rate}" style="width:100px;padding:6px"></td><td>${inr(it.amount)}</td></tr>`).join('')}
+    </table></div><button type="button" id="recalc" style="margin-top:8px">Recalculate</button>
+    <p class="muted">${esc(c.note)}</p>`;
+  $('#recalc').onclick = () => {
+    const rates = {}; $$('#cost input[data-k]').forEach(i => rates[i.dataset.k] = +i.value);
+    select(st.sel, rates).then(() => $('[data-t=cost]').click());
+  };
+}
+
+$$('.downloads button').forEach(b => b.onclick = async () => {
+  const f = b.dataset.f; $('#dlstatus').textContent = 'Preparing ' + f.toUpperCase() + '…';
+  try {
+    const r = await api('/api/export/' + f, {brief: st.brief, scheme_id: st.schemes[st.sel].id, rates: null});
+    const blob = await r.blob(); const name = (r.headers.get('Content-Disposition') || '').match(/filename="([^"]+)"/)?.[1] || 'nexus.' + f;
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.append(a); a.click();
+    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000); $('#dlstatus').textContent = 'Downloaded ' + name;
+  } catch (e) { $('#dlstatus').textContent = e.message; }
+});
+
+$('#review').onclick = async () => {
+  $('#architect').textContent = 'Reviewing…'; $('#critic').textContent = 'Reviewing…';
+  try {
+    const j = await (await api('/ai/review', {brief: st.brief, scheme_id: st.schemes[st.sel].id, notes: $('#notes').value, access_code: $('#access').value})).json();
+    $('#architect').textContent = j.architect.text || j.architect.status; $('#critic').textContent = j.critic.text || j.critic.status;
+  } catch (e) { $('#architect').textContent = e.message; $('#critic').textContent = ''; }
+};
+
+// ---------------- 3D ----------------
+const three = {ready: false};
+async function show3d() {
+  if (!three.ready) {
+    try {
+      const T = await import('three'); const {OrbitControls} = await import('three/addons/controls/OrbitControls.js');
+      Object.assign(three, {T, OrbitControls}); setup3d(); three.ready = true;
+    } catch (e) { $('#v3status').textContent = '3D viewer could not load: ' + e.message; return; }
+  }
+  resize3d(); build3d();
+}
+function setup3d() {
+  const {T, OrbitControls} = three, el = $('#viewer');
+  el.querySelector('#v3status')?.remove();
+  const renderer = new T.WebGLRenderer({antialias: true}); renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  el.append(renderer.domElement);
+  const scene = new T.Scene(); scene.background = new T.Color('#eef6fb');
+  const cam = new T.PerspectiveCamera(45, 1, 0.1, 500);
+  const ctl = new OrbitControls(cam, renderer.domElement); ctl.enableDamping = true;
+  scene.add(new T.HemisphereLight('#ffffff', '#94a3b8', 1.6));
+  const sun = new T.DirectionalLight('#ffffff', 1.4); sun.position.set(20, 30, 15); scene.add(sun);
+  Object.assign(three, {renderer, scene, cam, ctl, group: null});
+  addEventListener('resize', resize3d);
+  ['lvl3d', 'showArch', 'showStruct', 'showSlab'].forEach(id => $('#' + id).addEventListener('change', vis3d));
+  (function loop() { requestAnimationFrame(loop); ctl.update(); renderer.render(scene, cam); })();
+}
+function resize3d() {
+  if (!three.ready) return; const el = $('#viewer'), w = el.clientWidth, h = el.clientHeight;
+  three.renderer.setSize(w, h, false); three.cam.aspect = w / h; three.cam.updateProjectionMatrix();
+}
+const COLORS = {wall: '#f5f5f4', parapet: '#d6d3d1', glass: '#7dd3fc', door: '#92400e', slab: '#cbd5e1', plinth: '#a8a29e',
+  column: '#334155', beam: '#64748b', footing: '#d97706', floor: '#e7e5e4'};
+const ROOMC = {Bedroom: '#c7d2fe', Living: '#fde68a', Dining: '#fef08a', Kitchen: '#fecaca', Bath: '#bae6fd', 'Common bath': '#bae6fd', Puja: '#f5d0fe',
+  Stair: '#e5e7eb', Passage: '#f1f5f9', Parking: '#d6d3d1', Balcony: '#bbf7d0', 'Family lounge': '#fde68a', Study: '#ddd6fe', Dress: '#f1f5f9', Utility: '#e2e8f0'};
+function build3d() {
+  const {T, scene} = three, p = st.project; if (!p) return;
+  if (three.group) scene.remove(three.group);
+  const g = new T.Group(); const mats = {};
+  const mat = (c, o = 1) => mats[c + o] ||= new T.MeshStandardMaterial({color: c, transparent: o < 1, opacity: o, roughness: .85});
+  const box = new T.BoxGeometry(1, 1, 1);
+  for (const e of p.model.elements) {
+    const color = e.kind === 'floor' ? (ROOMC[e.zone] || COLORS.floor) : COLORS[e.kind] || '#999';
+    const m = new T.Mesh(box, mat(color, e.kind === 'glass' ? 0.45 : 1));
+    m.scale.set(Math.max(e.w, .01), Math.max(e.h, .01), Math.max(e.d, .01));
+    m.position.set(e.x + e.w / 2, e.z + e.h / 2, -(e.y + e.d / 2));
+    m.userData = e; g.add(m);
+  }
+  const P = p.model.plot;
+  const ground = new T.Mesh(new T.PlaneGeometry(P.w + 6, P.d + 6), new T.MeshStandardMaterial({color: '#bbf7d0', transparent: true, opacity: .55}));
+  ground.rotation.x = -Math.PI / 2; ground.position.set(P.w / 2, -0.01, -P.d / 2); g.add(ground);
+  scene.add(g); three.group = g;
+  const fl = p.brief.floors;
+  $('#lvl3d').innerHTML = `<option value="99">All floors</option>` + Array.from({length: fl}, (_, i) => `<option value="${i}">Up to ${i === 0 ? 'ground' : 'level ' + i}</option>`).join('');
+  const fp = p.scheme.footprint, c = new T.Vector3(fp.x + fp.w / 2, 1.5 * fl, -(fp.y + fp.d / 2));
+  const span = Math.max(fp.w, fp.d, 3 * fl) * (three.cam.aspect < 1 ? 2.1 : 1.25);
+  three.cam.position.set(c.x + span * 0.75, c.y + span * 0.6, c.z + span * 0.95); three.ctl.target.copy(c); vis3d();
+}
+function vis3d() {
+  if (!three.group) return; const lv = +$('#lvl3d').value, arch = $('#showArch').checked, str = $('#showStruct').checked, slab = $('#showSlab').checked;
+  three.group.children.forEach(m => { const e = m.userData; if (!e?.kind) return;
+    const isStr = ['column', 'beam', 'footing'].includes(e.kind);
+    let v = isStr ? str : e.kind === 'slab' ? slab : arch;
+    if (e.kind === 'slab' && e.level > lv) v = false;
+    if (!isStr && e.kind !== 'slab' && e.kind !== 'plinth' && e.level > lv) v = false;
+    if (e.kind === 'beam' && e.level > lv + 1) v = false;
+    m.visible = v; });
+}
+init();
+</script>
+</body>
+</html>
