@@ -440,11 +440,12 @@ def to_svg(sheet: Sheet, px_per_m=40, pad=1.2, title=True):
         return (p[0] - x0) * px_per_m, (y1 - p[1]) * px_per_m
 
     out = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W:.1f} {H:.1f}" width="{W:.0f}" height="{H:.0f}" '
-           f'font-family="Inter, Arial, sans-serif"><rect width="100%" height="100%" fill="#ffffff"/>']
+           f'font-family="Inter, Arial, sans-serif" data-ppm="{px_per_m}" data-x0="{x0:.4f}" data-y1="{y1:.4f}">'
+           f'<rect width="100%" height="100%" fill="#ffffff"/>']
     for kind, layer, g in sheet.items:
         stroke, sw, fill = LAYER_STYLE.get(layer, ("#000", 0.18, None))
         sw_px = max(0.6, sw * px_per_m / 10 * 1.2)
-        st = f'stroke="{stroke}" stroke-width="{sw_px:.2f}"' if stroke else 'stroke="none"'
+        st = (f'stroke="{stroke}" stroke-width="{sw_px:.2f}"' if stroke else 'stroke="none"') + f' class="L-{layer}"'
         dash = g.get("dash")
         if dash:
             st += f' stroke-dasharray="{",".join(f"{d * px_per_m:.1f}" for d in dash)}"'
@@ -473,7 +474,7 @@ def to_svg(sheet: Sheet, px_per_m=40, pad=1.2, title=True):
             anchor = {"middle": "middle", "start": "start", "end": "end"}[g["anchor"]]
             rot = f' transform="rotate({-g["rot"]} {x:.1f} {y:.1f})"' if g["rot"] else ""
             color = LAYER_STYLE.get(layer, ("#111827",))[0] or "#111827"
-            out.append(f'<text x="{x:.1f}" y="{y:.1f}" font-size="{fs:.1f}" text-anchor="{anchor}" dominant-baseline="middle" '
+            out.append(f'<text class="L-{layer}" x="{x:.1f}" y="{y:.1f}" font-size="{fs:.1f}" text-anchor="{anchor}" dominant-baseline="middle" '
                        f'fill="{color}"{" font-weight=\"700\"" if g["bold"] else ""}{rot}>{html.escape(g["s"])}</text>')
     if title:
         out.append(f'<text x="{min(pad * px_per_m, 24):.1f}" y="{fs_title * 1.2:.1f}" font-size="{fs_title:.1f}" font-weight="700" '

@@ -110,3 +110,36 @@ def test_furniture_and_archlang_export():
     arch = client.post("/api/export/arch", json={"brief": BRIEF, "scheme_id": s["id"]}).text
     assert arch.count("level ") == BRIEF["floors"] and "walls from rooms" in arch and "stair id=st" in arch
     assert arch.count("{") == arch.count("}")
+
+
+def test_engineering_report_and_mix_design():
+    s = client.post("/api/layouts", json={"brief": BRIEF}).json()["schemes"][0]
+    p = client.post("/api/project", json={"brief": BRIEF, "scheme_id": s["id"]}).json()
+    e = p["engineering"]
+    assert set(e["summary"]) == {"beams", "columns", "footings", "slabs"}
+    assert len(e["beams"]) == len(p["structure"]["beams"]) and e["columns"] and e["footings"] and e["slabs"]
+    for c in e["columns"]:   # designed columns stay inside IS 456 steel limits and capacity
+        assert 0.8 - 1e-6 <= c["pt"] <= 4.0 and c["utilisation"] <= 1.0
+    for b in e["beams"]:
+        assert b["pt_bottom"] >= b["pt_min"] - 0.01 and b["utilisation"] == max(b["util_bending"], b["util_shear"], b["util_deflection"])
+    m = e["mix"]
+    q = m["per_m3"]
+    assert 300 <= q["cement_kg"] <= 450 and m["w_c"] <= 0.50 and all(c["ok"] for c in m["checks"])
+    vol = q["cement_kg"] / 3150 + q["water_kg"] / 1000 + q["fine_aggregate_kg"] / 2650 + q["coarse_aggregate_kg"] / 2740
+    assert abs(vol - 0.99) < 0.01        # absolute volumes add up to 1 m3 less 1 % air
+    pdf = client.post("/api/export/pdf", json={"brief": BRIEF, "scheme_id": s["id"]}).content
+    assert pdf.startswith(b"%PDF")
+
+
+def test_interior_styles_and_svg_layers():
+    s = client.post("/api/layouts", json={"brief": BRIEF}).json()["schemes"][0]
+    p = client.post("/api/project", json={"brief": BRIEF, "scheme_id": s["id"]}).json()
+    I = p["interiors"]
+    assert set(I["styles"]) == {"modern", "indian", "minimal", "luxury"}
+    for k, sc in I["schedules"].items():
+        assert len(sc["rows"]) == len(p["scheme"]["rooms"])
+        assert all(r["floor_tex"] in {"wood", "tile", "marble", "paver"} for r in sc["rows"])
+        floor_total = sum(q["qty"] for q in sc["quantities"] if q["unit"] == "m²" and not q["item"].startswith(("Wall", "Ceramic", "Gypsum")))
+        assert abs(floor_total - sum(r["area_m2"] for r in sc["rows"])) < 0.5
+    svg = p["sheets"][0]["svg"]
+    assert 'data-ppm="' in svg and 'class="L-WALL"' in svg and 'class="L-FURN"' in svg

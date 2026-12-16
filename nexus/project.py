@@ -1,7 +1,7 @@
 """Full pipeline for one chosen scheme: structure, MEP, cost, 3D model."""
 from __future__ import annotations
 
-from . import VERSION, boq, mep, schedule, structure
+from . import VERSION, boq, engineering, interiors, mep, schedule, structure
 from .brief import Brief
 from .geometry import walls_with_openings
 from .layout import find, transform_for
@@ -30,7 +30,8 @@ def build(brief: Brief, scheme_id: str, rate_overrides: dict | None = None, plan
     plan = schedule.build(brief, scheme, struct, cost)
     for el in model["elements"]:
         el["phase"] = schedule.phase_of(el, brief.floors)
-    return dict(version=VERSION, brief=brief.model_dump(), scheme=scheme, structure=struct, mep=services,
+    eng = _clean(engineering.report(struct, brief))
+    return dict(version=VERSION, brief=brief.model_dump(), scheme=scheme, structure=struct, engineering=eng, interiors=interiors.design(scheme, brief.floor_height_m), mep=services,
                 cost=cost, model=model, schedule=plan,
                 disclaimer="Preliminary concept and engineering design generated automatically. It must be "
                            "reviewed, completed and signed by a licensed architect and structural engineer "
