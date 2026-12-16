@@ -41,6 +41,7 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;p
 .notes li{margin:4px 0}.muted{color:var(--muted);font-size:13px}
 #viewer{height:62vh;min-height:320px;border-radius:12px;overflow:hidden;background:linear-gradient(#e0f2fe,#f8fafc);position:relative}
 #viewer canvas{display:block;width:100%;height:100%;touch-action:none}
+.vlabel{position:absolute;left:12px;bottom:10px;font:600 15px system-ui;color:#0f172a;pointer-events:none;text-shadow:0 1px 2px #fff8}.night .vlabel{color:#e2e8f0;text-shadow:none}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.row>*{flex:0 0 auto}
 .downloads{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}@media(min-width:760px){.downloads{grid-template-columns:repeat(3,1fr)}}
 .downloads button{text-align:left}.downloads small{display:block;color:var(--muted);font-size:12px}
@@ -101,6 +102,7 @@ footer{max-width:1180px;margin:0 auto;padding:10px 14px 40px;color:var(--muted);
   <nav class="tabs" id="tabs">
     <button type="button" data-t="plans" aria-pressed="true">Plans</button>
     <button type="button" data-t="three">3D</button>
+    <button type="button" data-t="design">Edit plan</button>
     <button type="button" data-t="structure">Structure</button>
     <button type="button" data-t="services">Services</button>
     <button type="button" data-t="cost">Cost</button>
@@ -114,22 +116,36 @@ footer{max-width:1180px;margin:0 auto;padding:10px 14px 40px;color:var(--muted);
     <div id="checks"></div>
   </div>
   <div class="card hidden" data-panel="three">
-    <div class="seg" id="mode3d" style="margin-bottom:8px"><button type="button" data-v="model" aria-pressed="true">Model</button><button type="button" data-v="4d">4D build</button><button type="button" data-v="explode">Exploded</button></div>
+    <div class="seg" id="mode3d" style="margin-bottom:8px"><button type="button" data-v="present" aria-pressed="true">Presentation</button><button type="button" data-v="model">Model</button><button type="button" data-v="4d">4D build</button><button type="button" data-v="explode">Exploded</button></div>
+    <div id="ctlp" class="row" style="margin-bottom:8px">
+      <div class="seg" id="daynight"><button type="button" data-v="day" aria-pressed="true">☀ Day</button><button type="button" data-v="night">☾ Night</button></div>
+      <label class="toggle"><input type="checkbox" id="pRoof"> Roof</label>
+      <label class="toggle"><input type="checkbox" id="pPlan" checked> Plan</label>
+      <label class="toggle"><input type="checkbox" id="pSpin"> Spin</label>
+    </div>
     <div id="ctl4d" class="hidden" style="margin-bottom:8px">
       <div class="row"><button type="button" id="play4d">▶ Play</button><b id="day4d" style="font-size:14px"></b></div>
       <input type="range" id="slide4d" min="0" max="100" value="0" style="width:100%;margin-top:6px" aria-label="Construction day">
       <div class="muted" id="act4d"></div>
     </div>
-    <div id="ctlx" class="hidden" style="margin-bottom:8px"><label for="slidex">Explode</label><input type="range" id="slidex" min="0" max="100" value="70" style="width:100%"></div>
-    <div class="row" style="margin-bottom:8px" id="ctlmodel">
-      <select id="lvl3d" style="width:auto"></select>
+    <div id="ctlx" class="hidden" style="margin-bottom:8px"><div class="seg" id="xby" style="margin-bottom:6px"><button type="button" data-v="layer" aria-pressed="true">By layer</button><button type="button" data-v="floor">By floor</button></div>
+      <label for="slidex">Explode</label><input type="range" id="slidex" min="0" max="100" value="70" style="width:100%"></div>
+    <div class="row" style="margin-bottom:8px"><select id="lvl3d" style="width:auto"></select></div>
+    <div class="row hidden" style="margin-bottom:8px" id="ctlmodel">
       <label class="toggle"><input type="checkbox" id="showArch" checked> Walls</label>
       <label class="toggle"><input type="checkbox" id="showStruct" checked> Frame</label>
       <label class="toggle"><input type="checkbox" id="showSlab"> Slabs</label>
     </div>
-    <div id="viewer"><div class="status" id="v3status" style="padding:12px">Loading 3D…</div></div>
+    <div id="viewer"><div class="status" id="v3status" style="padding:12px">Loading 3D…</div><div id="vlabel" class="vlabel"></div></div>
     <p class="muted">Drag to orbit, pinch or scroll to zoom. Footings and columns are shown below ground.</p>
     <div id="gantt" class="hidden"></div>
+  </div>
+  <div class="card hidden" data-panel="design">
+    <h2>Edit the plan</h2>
+    <p class="muted">The selected layout written as text. Rename rooms, change widths (metres, e.g. <code>3.20</code>), reorder them, add or remove rooms, then press Rebuild. Rooms run left to right as seen from the road; a room without a width takes what is left. Structure, services, cost, 4D and drawings are all recalculated.</p>
+    <textarea id="plantext" rows="18" spellcheck="false" style="font:13px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;white-space:pre;overflow:auto"></textarea>
+    <div class="row" style="margin-top:8px"><button type="button" class="primary" id="rebuild" style="width:auto;margin:0">Rebuild</button><button type="button" id="resetplan">Reset to layout</button></div>
+    <pre id="planmsg" class="status" style="white-space:pre-wrap"></pre>
   </div>
   <div class="card hidden" data-panel="structure"><div id="structure"></div></div>
   <div class="card hidden" data-panel="services"><div id="services"></div></div>
@@ -143,6 +159,7 @@ footer{max-width:1180px;margin:0 auto;padding:10px 14px 40px;color:var(--muted);
       <button type="button" data-f="csv"><b>Bill of quantities (CSV)</b><small>Opens in Excel / Sheets</small></button>
       <button type="button" data-f="bbs"><b>Bar bending schedule (CSV)</b><small>Cut lengths, numbers and weights per bar mark</small></button>
       <button type="button" data-f="schedule"><b>4D construction schedule (CSV)</b><small>Tasks, dates, predecessors, critical path</small></button>
+      <button type="button" data-f="arch"><b>ArchLang plan (.arch)</b><small>Open with <code>npx @chanmeng666/archlang</code></small></button>
       <button type="button" data-f="zip"><b>Everything (ZIP)</b><small>PDF + DXF + IFC + CSV + SVG + JSON</small></button>
       <button type="button" data-f="json"><b>Project data (JSON)</b><small>For developers</small></button>
     </div>
@@ -179,7 +196,7 @@ async function api(path, body) {
   const r = await fetch(path, body ? {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)} : {});
   if (!r.ok) {
     let msg = 'Request failed (' + r.status + ')';
-    try { const j = await r.json(); msg = typeof j.detail === 'string' ? j.detail : (j.detail?.[0]?.msg || msg); } catch {}
+    try { const j = await r.json(); msg = typeof j.detail === 'string' ? j.detail : j.detail?.errors ? j.detail.errors.map(e => (e.line ? `Line ${e.line}: ` : '') + e.message).join('\n') : (j.detail?.[0]?.msg || msg); } catch {}
     throw new Error(msg);
   }
   return r;
@@ -226,7 +243,7 @@ function renderSchemes() {
   $('#schemes').innerHTML = st.schemes.map((s, i) => {
     const sc = s.scores, issues = s.issues.length;
     return `<button type="button" class="scheme" data-i="${i}" aria-pressed="${i === st.sel}">
-      <b>Layout ${i + 1}</b> <span class="muted">${s.areas.builtup_ft2} ft²</span><br>
+      <b>${s.custom ? 'Your edit' : 'Layout ' + (i + 1)}</b> <span class="muted">${s.areas.builtup_ft2} ft²</span><br>
       <span class="pill ${sc.vastu >= 80 ? 'ok' : sc.vastu >= 60 ? 'warn' : 'bad'}">Vastu ${Math.round(sc.vastu)}</span>
       <span class="pill ${sc.compliance >= 100 ? 'ok' : 'bad'}">NBC ${Math.round(sc.compliance)}%</span>
       <span class="pill ${sc.access ? 'ok' : 'bad'}">${sc.access ? 'All rooms reachable' : 'Access issue'}</span>
@@ -241,8 +258,8 @@ async function select(i, rates) {
   const s = st.schemes[i];
   $('#status').textContent = 'Engineering the structure, services and cost…';
   try {
-    const p = await (await api('/api/project', {brief: st.brief, scheme_id: s.id, rates: rates || null})).json();
-    st.project = p; st.sheet = 0; ST.details = {};
+    const p = await (await api('/api/project', {...pb(), rates: rates || null})).json();
+    st.project = p; st.sheet = 0; ST.details = {}; if (!s.custom) st.baseId = s.id; loadPlanText();
     $('#projectCard').classList.remove('hidden');
     renderAll(); $('#status').textContent = 'Done. Pick a tab below.';
   } catch (e) { $('#status').className = 'status err'; $('#status').textContent = e.message; }
@@ -256,6 +273,21 @@ $('#tabs').addEventListener('click', e => {
   if (b.dataset.t === 'three') show3d();
 });
 
+const pb = () => { const s = st.schemes[st.sel]; return {brief: st.brief, scheme_id: s.id, plan_text: s.custom ? s.plan_text : null}; };
+function loadPlanText() { const s = st.schemes[st.sel]; $('#plantext').value = s.plan_text || ''; $('#planmsg').textContent = s.custom ? 'This is your edited plan.' : ''; }
+$('#resetplan').onclick = () => { const base = st.schemes.find(s => !s.custom && s.id === st.baseId) || st.schemes.find(s => !s.custom);
+  $('#plantext').value = base.plan_text; $('#planmsg').textContent = 'Reset to ' + (base.rank ? 'layout ' + base.rank : 'the layout') + '. Press Rebuild to apply.'; };
+$('#rebuild').onclick = async () => {
+  const b = $('#rebuild'); b.disabled = true; $('#planmsg').className = 'status'; $('#planmsg').textContent = 'Rebuilding…';
+  try {
+    const s = await (await api('/api/plan', {brief: st.brief, plan_text: $('#plantext').value})).json();
+    s.custom = true; s.rank = 'Edited';
+    st.schemes = st.schemes.filter(x => !x.custom); st.schemes.push(s);
+    renderSchemes(); await select(st.schemes.length - 1);
+    $('#planmsg').textContent = `Rebuilt. ${s.issues.length ? 'Notes: ' + s.issues.join(' · ') : 'No open issues.'}`;
+  } catch (e) { $('#planmsg').className = 'status err'; $('#planmsg').textContent = e.message; }
+  finally { b.disabled = false; }
+};
 function renderAll() {
   const p = st.project, s = p.scheme, c = p.cost, str = p.structure;
   $('#disclaimer').textContent = p.disclaimer;
@@ -377,7 +409,7 @@ function stView() {
 async function detail(kind, id) {
   const key = kind + ':' + id;
   try {
-    if (!ST.details[key]) ST.details[key] = (await (await api(`/api/detail/${kind}/${encodeURIComponent(id)}`, {brief: st.brief, scheme_id: st.schemes[st.sel].id})).json()).svg;
+    if (!ST.details[key]) ST.details[key] = (await (await api(`/api/detail/${kind}/${encodeURIComponent(id)}`, pb())).json()).svg;
     const box = $('#det'); if (box) box.innerHTML = ST.details[key];
   } catch (e) { const box = $('#det'); if (box) box.textContent = e.message; }
 }
@@ -432,7 +464,7 @@ $$('.downloads button').forEach(b => b.onclick = () => download(b.dataset.f));
 async function download(f) {
   $('#dlstatus').textContent = 'Preparing ' + f.toUpperCase() + '…';
   try {
-    const r = await api('/api/export/' + f, {brief: st.brief, scheme_id: st.schemes[st.sel].id, rates: null});
+    const r = await api('/api/export/' + f, {...pb(), rates: null});
     const blob = await r.blob(); const name = (r.headers.get('Content-Disposition') || '').match(/filename="([^"]+)"/)?.[1] || 'nexus.' + f;
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.append(a); a.click();
     setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000); $('#dlstatus').textContent = 'Downloaded ' + name;
@@ -442,13 +474,42 @@ async function download(f) {
 $('#review').onclick = async () => {
   $('#architect').textContent = 'Reviewing…'; $('#critic').textContent = 'Reviewing…';
   try {
-    const j = await (await api('/ai/review', {brief: st.brief, scheme_id: st.schemes[st.sel].id, notes: $('#notes').value, access_code: $('#access').value})).json();
+    const j = await (await api('/ai/review', {...pb(), notes: $('#notes').value, access_code: $('#access').value})).json();
     $('#architect').textContent = j.architect.text || j.architect.status; $('#critic').textContent = j.critic.text || j.critic.status;
   } catch (e) { $('#architect').textContent = e.message; $('#critic').textContent = ''; }
 };
 
 // ---------------- 3D ----------------
 const three = {ready: false};
+const COLORS = {wall: '#f5f5f4', parapet: '#d6d3d1', glass: '#7dd3fc', door: '#92400e', slab: '#cbd5e1', plinth: '#a8a29e',
+  column: '#334155', beam: '#64748b', footing: '#d97706', floor: '#e7e5e4'};
+const ROOMC = {Bedroom: '#c7d2fe', Living: '#fde68a', Dining: '#fef08a', Kitchen: '#fecaca', Bath: '#bae6fd', 'Common bath': '#bae6fd', Puja: '#f5d0fe',
+  Stair: '#e5e7eb', Passage: '#f1f5f9', Parking: '#d6d3d1', Balcony: '#bbf7d0', 'Family lounge': '#fde68a', Study: '#ddd6fe', Dress: '#f1f5f9', Utility: '#e2e8f0'};
+const FLOORMAT = {Bedroom: 'wood', Living: 'wood', Dining: 'wood', 'Family lounge': 'wood', Study: 'wood', Dress: 'wood', Puja: 'marble',
+  Kitchen: 'tile', Bath: 'tile', 'Common bath': 'tile', Utility: 'tile', Passage: 'marble', Stair: 'marble', Parking: 'paver', Balcony: 'paver'};
+const M3 = {mode: 'present', day: 0, timer: null, hl: null, night: false, xby: 'layer'};
+
+function canvasTex(kind) {
+  const {T} = three, c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d');
+  if (kind === 'wood') {
+    for (let i = 0; i < 8; i++) { const l = 52 + (i * 37 % 13); g.fillStyle = `hsl(30, 45%, ${l}%)`; g.fillRect(0, i * 32, 256, 32);
+      g.fillStyle = 'rgba(80,45,15,.25)'; g.fillRect(0, i * 32, 256, 1.5); g.fillRect((i * 97) % 256, i * 32, 1.5, 32);
+      for (let k = 0; k < 6; k++) { g.fillStyle = 'rgba(90,50,20,.08)'; g.fillRect(0, i * 32 + 4 + k * 5, 256, 1); } }
+  } else if (kind === 'tile') {
+    g.fillStyle = '#e5e7eb'; g.fillRect(0, 0, 256, 256); g.fillStyle = '#cbd5e1';
+    for (let i = 0; i <= 4; i++) { g.fillRect(i * 64 - 1, 0, 2, 256); g.fillRect(0, i * 64 - 1, 256, 2); }
+  } else if (kind === 'marble') {
+    g.fillStyle = '#f3f1ec'; g.fillRect(0, 0, 256, 256); g.strokeStyle = 'rgba(120,113,108,.18)';
+    for (let i = 0; i < 9; i++) { g.beginPath(); g.moveTo(0, i * 31); g.bezierCurveTo(80, i * 31 + 20, 160, i * 31 - 25, 256, i * 31 + 8); g.stroke(); }
+    g.fillStyle = 'rgba(0,0,0,.08)'; g.fillRect(0, 127, 256, 2); g.fillRect(127, 0, 2, 256);
+  } else {
+    g.fillStyle = '#d6d3d1'; g.fillRect(0, 0, 256, 256); g.fillStyle = '#a8a29e';
+    for (let y = 0; y < 8; y++) for (let x = 0; x < 4; x++) g.fillRect(x * 64 + (y % 2) * 32, y * 32, 62, 30);
+  }
+  const t = new T.CanvasTexture(c); t.wrapS = t.wrapT = T.RepeatWrapping; t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4;
+  return t;
+}
+
 async function show3d() {
   if (!three.ready) {
     try {
@@ -461,60 +522,183 @@ async function show3d() {
 function setup3d() {
   const {T, OrbitControls} = three, el = $('#viewer');
   el.querySelector('#v3status')?.remove();
-  const renderer = new T.WebGLRenderer({antialias: true}); renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-  el.append(renderer.domElement);
-  const scene = new T.Scene(); scene.background = new T.Color('#eef6fb');
-  const cam = new T.PerspectiveCamera(45, 1, 0.1, 500);
-  const ctl = new OrbitControls(cam, renderer.domElement); ctl.enableDamping = true;
-  scene.add(new T.HemisphereLight('#ffffff', '#94a3b8', 1.6));
-  const sun = new T.DirectionalLight('#ffffff', 1.4); sun.position.set(20, 30, 15); scene.add(sun);
-  Object.assign(three, {renderer, scene, cam, ctl, group: null});
+  const renderer = new T.WebGLRenderer({antialias: true, preserveDrawingBuffer: true});
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap;
+  renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
+  el.prepend(renderer.domElement);
+  const scene = new T.Scene(); scene.background = new T.Color('#eef2f6');
+  const cam = new T.PerspectiveCamera(40, 1, 0.1, 500);
+  const ctl = new OrbitControls(cam, renderer.domElement); ctl.enableDamping = true; ctl.autoRotateSpeed = 0.8;
+  const hemi = new T.HemisphereLight('#ffffff', '#b6c2cf', 1.5); scene.add(hemi);
+  const sun = new T.DirectionalLight('#fff6e8', 2.2); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+  sun.shadow.bias = -0.0004; sun.shadow.radius = 4; scene.add(sun); scene.add(sun.target);
+  const tex = {}; ['wood', 'tile', 'marble', 'paver'].forEach(k => tex[k] = canvasTex(k));
+  Object.assign(three, {renderer, scene, cam, ctl, hemi, sun, tex, group: null});
   addEventListener('resize', resize3d);
-  ['lvl3d', 'showArch', 'showStruct', 'showSlab'].forEach(id => $('#' + id).addEventListener('change', vis3d));
+  ['lvl3d', 'showArch', 'showStruct', 'showSlab', 'pRoof', 'pPlan'].forEach(id => $('#' + id).addEventListener('change', vis3d));
+  $('#pSpin').addEventListener('change', e => { ctl.autoRotate = e.target.checked; });
   (function loop() { requestAnimationFrame(loop); ctl.update(); renderer.render(scene, cam); })();
 }
 function resize3d() {
   if (!three.ready) return; const el = $('#viewer'), w = el.clientWidth, h = el.clientHeight;
   three.renderer.setSize(w, h, false); three.cam.aspect = w / h; three.cam.updateProjectionMatrix();
 }
-const COLORS = {wall: '#f5f5f4', parapet: '#d6d3d1', glass: '#7dd3fc', door: '#92400e', slab: '#cbd5e1', plinth: '#a8a29e',
-  column: '#334155', beam: '#64748b', footing: '#d97706', floor: '#e7e5e4'};
-const ROOMC = {Bedroom: '#c7d2fe', Living: '#fde68a', Dining: '#fef08a', Kitchen: '#fecaca', Bath: '#bae6fd', 'Common bath': '#bae6fd', Puja: '#f5d0fe',
-  Stair: '#e5e7eb', Passage: '#f1f5f9', Parking: '#d6d3d1', Balcony: '#bbf7d0', 'Family lounge': '#fde68a', Study: '#ddd6fe', Dress: '#f1f5f9', Utility: '#e2e8f0'};
+
+// ---- furniture meshes (local frame: width along x, front towards +z, y up) ----
+function furnitureMesh(it, base, H) {
+  const {T} = three, g = new T.Group(), M = furnMats();
+  const front = it.face, A = 'NS'.includes(front) ? it.w : it.d, D = 'NS'.includes(front) ? it.d : it.w;
+  const B = (w, h, d, x, y, z, m) => { const b = new T.Mesh(new T.BoxGeometry(w, h, d), m); b.position.set(x, y, z);
+    b.castShadow = b.receiveShadow = true; g.add(b); return b; };
+  const back = -D / 2, t = it.type;
+  if (t === 'bed') {
+    B(A, .28, D, 0, .14, 0, M.woodDark); B(A - .06, .2, D - .08, 0, .38, .02, M.white);
+    B(A, .95, .07, 0, .47, back + .035, M.woodDark);
+    for (const s of A > 1.3 ? [-1, 1] : [0]) B(Math.min(.55, A / 2 - .1), .12, .35, s * A / 4, .53, back + .3, M.white);
+    B(A - .04, .04, D * .55, 0, .5, D / 2 - D * .55 / 2 - .02, M.fabric);
+  } else if (t === 'nightstand' || t === 'dresser') B(A, it.h, D, 0, it.h / 2, 0, M.wood);
+  else if (t === 'wardrobe') { B(A, 2.1, D, 0, 1.05, 0, M.wood); B(.02, 1.9, .02, 0, 1.0, D / 2 + .005, M.dark); }
+  else if (t === 'sofa' || t === 'armchair') {
+    B(A, .42, D, 0, .21, 0, M.fabric2); B(A, .45, .2, 0, .62, back + .1, M.fabric2);
+    B(.16, .25, D, -A / 2 + .08, .55, 0, M.fabric2); B(.16, .25, D, A / 2 - .08, .55, 0, M.fabric2);
+    for (const s of A > 1.2 ? [-1, 1] : [0]) B(A / 2 - .25, .12, D - .3, s * A / 4, .48, .08, M.cushion);
+  } else if (t === 'coffee_table') { B(A, .05, D, 0, .4, 0, M.wood); B(A - .1, .35, D - .1, 0, .18, 0, M.woodDark); }
+  else if (t === 'tv_unit') { B(A, .45, D, 0, .225, 0, M.woodDark); B(A * .75, .65, .05, 0, .95, back + .08, M.dark); }
+  else if (t === 'dining_table') {
+    B(A, .05, D, 0, .74, 0, M.wood);
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) B(.06, .72, .06, sx * (A / 2 - .08), .36, sz * (D / 2 - .08), M.woodDark);
+  } else if (t === 'chair') { B(A * .9, .05, D * .9, 0, .45, 0, M.wood); B(A * .9, .45, .05, 0, .7, back + .05, M.wood);
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) B(.04, .44, .04, sx * (A * .4), .22, sz * (D * .4), M.woodDark);
+  } else if (t === 'counter') { B(A, .82, D, 0, .41, 0, M.white); B(A + .02, .04, D + .02, 0, .84, 0, M.granite);
+    B(.55, .02, .4, -A / 2 + .5, .865, .02, M.steel); B(.6, .02, .5, A / 2 - .5, .865, .0, M.dark);
+  } else if (t === 'fridge') { B(A, 1.8, D, 0, .9, 0, M.steel); B(.02, .5, .02, A / 2 - .1, 1.2, D / 2 + .01, M.dark); }
+  else if (t === 'wc') { B(A * .9, .4, .5, 0, .2, .05, M.porcelain); B(A, .35, .18, 0, .55, back + .09, M.porcelain); }
+  else if (t === 'basin') { B(.18, .75, .18, 0, .375, back + .15, M.porcelain); B(A, .14, D, 0, .8, 0, M.porcelain); }
+  else if (t === 'shower') { B(A, .05, D, 0, .025, 0, M.porcelain); const gl = B(A, 2.0, .02, 0, 1.0, D / 2, M.glass); gl.castShadow = false; }
+  else if (t === 'car') {
+    B(A, .55, D, 0, .47, 0, M.car); B(A - .2, .42, D * .46, 0, .95, -D * .05, M.carGlass); B(A - .16, .04, D * .42, 0, 1.18, -D * .05, M.car);
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) { const w = new T.Mesh(new T.CylinderGeometry(.33, .33, .22, 18), M.dark);
+      w.rotation.z = Math.PI / 2; w.position.set(sx * (A / 2 - .08), .33, sz * (D / 2 - .75)); w.castShadow = true; g.add(w); }
+  } else if (t === 'mandir') { B(A, 1.0, D, 0, .5, 0, M.wood); B(A, .55, D * .8, 0, 1.28, -D * .1, M.gold); }
+  else if (t === 'desk') { B(A, .04, D, 0, .74, 0, M.wood); B(.4, .72, D - .04, A / 2 - .2, .36, 0, M.woodDark); }
+  else if (t === 'bookshelf') B(A, 1.8, D, 0, .9, 0, M.woodDark);
+  else if (t === 'washer' || t === 'sink_unit') B(A, .85, D, 0, .425, 0, M.white);
+  else if (t === 'planter') { B(A, .4, D, 0, .2, 0, M.terracotta); B(A - .05, .35, D - .05, 0, .55, 0, M.leaf); }
+  else if (t === 'stair') return stairMesh(it, base, H);
+  const rot = {S: 0, N: Math.PI, E: Math.PI / 2, W: -Math.PI / 2}[front] || 0;
+  g.rotation.y = rot; g.position.set(it.x + it.w / 2, 0, -(it.y + it.d / 2));
+  return g;
+}
+function stairMesh(it, base, H) {
+  const {T} = three, g = new T.Group(), M = furnMats(), n = 9, rise = H / (2 * n);
+  const L = it.long_x ? it.w : it.d, Wd = it.long_x ? it.d : it.w, run = (L - 1.0) / n, fw = Wd / 2 - .05;
+  for (let f = 0; f < 2; f++) for (let i = 0; i < n; i++) {
+    const h = rise * (f * n + i + 1), along = f === 0 ? .1 + run * i : .1 + run * (n - 1 - i);
+    const side = f === 0 ? -Wd / 4 : Wd / 4;
+    const b = new T.Mesh(new T.BoxGeometry(run, h, fw), M.marble); b.castShadow = b.receiveShadow = true;
+    if (it.long_x) b.position.set(it.x + along + run / 2, h / 2, -(it.y + it.d / 2 + side));
+    else { b.rotation.y = Math.PI / 2; b.position.set(it.x + it.w / 2 + side, h / 2, -(it.y + along + run / 2)); }
+    g.add(b);
+  }
+  const land = new T.Mesh(new T.BoxGeometry(it.long_x ? 1.0 : Wd, .12, it.long_x ? Wd : 1.0), M.marble);
+  land.position.set(it.long_x ? it.x + L - .5 : it.x + it.w / 2, rise * n, it.long_x ? -(it.y + it.d / 2) : -(it.y + L - .5));
+  land.castShadow = land.receiveShadow = true; g.add(land);
+  return g;
+}
+let _fm;
+function furnMats() {
+  if (_fm) return _fm;
+  const {T} = three, S = (c, r = .7, m = 0, o) => new T.MeshStandardMaterial({color: c, roughness: r, metalness: m, ...(o || {})});
+  return _fm = {wood: S('#b07a4a', .6), woodDark: S('#6b4428', .6), white: S('#f8fafc', .5), fabric: S('#5b7c99', .9), fabric2: S('#9aa7b4', .95),
+    cushion: S('#e9d8c4', .95), dark: S('#1f2937', .4), granite: S('#3f3f46', .3), steel: S('#cbd5e1', .25, .6), porcelain: S('#ffffff', .2),
+    glass: S('#bae6fd', .05, 0, {transparent: true, opacity: .25}), car: S('#b91c1c', .35, .3), carGlass: S('#64748b', .1, .3),
+    gold: S('#d4a017', .4, .5), terracotta: S('#b45309', .8), leaf: S('#4d7c0f', .9), marble: S('#f3f1ec', .35)};
+}
+
 function build3d() {
   const {T, scene} = three, p = st.project; if (!p) return;
   if (three.group) scene.remove(three.group);
-  const g = new T.Group(); const mats = {};
+  if (three.lights) three.lights.forEach(l => scene.remove(l));
+  const g = new T.Group(), mats = {}, H = p.brief.floor_height_m; three.floorMats = [];
   const mat = (c, o = 1) => mats[c + o] ||= new T.MeshStandardMaterial({color: c, transparent: o < 1, opacity: o, roughness: .85});
+  three.wallMat = new T.MeshStandardMaterial({color: '#f8fafc', roughness: .9});
+  three.glassMat = new T.MeshStandardMaterial({color: '#bfdbfe', roughness: .05, transparent: true, opacity: .4, emissive: '#000000'});
   const box = new T.BoxGeometry(1, 1, 1);
   for (const e of p.model.elements) {
     const color = e.kind === 'floor' ? (ROOMC[e.zone] || COLORS.floor) : COLORS[e.kind] || '#999';
     const m = new T.Mesh(box, mat(color, e.kind === 'glass' ? 0.45 : 1));
     m.scale.set(Math.max(e.w, .01), Math.max(e.h, .01), Math.max(e.d, .01));
     m.position.set(e.x + e.w / 2, e.z + e.h / 2, -(e.y + e.d / 2));
-    m.userData = e; g.add(m);
+    m.castShadow = !['floor', 'glass'].includes(e.kind); m.receiveShadow = true;
+    m.userData = e; m.userData.model = m.material;
+    if (e.kind === 'floor') {           // textured presentation floor
+      const key = FLOORMAT[e.zone] || 'marble', t = three.tex[key].clone(); t.needsUpdate = true;
+      const sc = key === 'wood' ? 1.2 : key === 'paver' ? 1.5 : 1.0; t.repeat.set(e.w / sc, e.d / sc);
+      m.userData.present = new T.MeshStandardMaterial({map: t, roughness: key === 'marble' ? .35 : .75}); (three.floorMats ||= []).push(m.userData.present);
+    } else if (['wall', 'parapet'].includes(e.kind)) m.userData.present = three.wallMat;
+    else if (e.kind === 'glass') m.userData.present = three.glassMat;
+    g.add(m);
+  }
+  const base = .45;
+  for (const it of p.scheme.furniture || []) {
+    const fm = furnitureMesh(it, base, H); if (!fm) continue;
+    fm.userData = {kind: 'furniture', level: it.level, z: base + it.level * H, h: 0, type: it.type};
+    g.add(fm);
   }
   const P = p.model.plot;
   const ground = new T.Mesh(new T.PlaneGeometry(P.w + 6, P.d + 6), new T.MeshStandardMaterial({color: '#bbf7d0', transparent: true, opacity: .35, depthWrite: false}));
-  ground.rotation.x = -Math.PI / 2; ground.position.set(P.w / 2, -0.01, -P.d / 2); g.add(ground);
+  ground.rotation.x = -Math.PI / 2; ground.position.set(P.w / 2, -0.01, -P.d / 2); ground.userData = {kind: 'ground', z: -0.01, h: 0}; g.add(ground);
+  // blueprint underlay: the ground-floor plan drawn under the model
+  const bp = p.blueprint;
+  if (bp) {
+    const f = bp.frame, w = f.x1 - f.x0, d = f.y1 - f.y0;
+    const url = URL.createObjectURL(new Blob([bp.svg], {type: 'image/svg+xml'}));
+    const tx = new T.TextureLoader().load(url, () => URL.revokeObjectURL(url)); tx.colorSpace = T.SRGBColorSpace; tx.anisotropy = 8;
+    three.paperMat = new T.MeshStandardMaterial({map: tx, roughness: .95});
+    const paper = new T.Mesh(new T.PlaneGeometry(w, d), three.paperMat);
+    paper.rotation.x = -Math.PI / 2; paper.position.set(f.x0 + w / 2, 0.003, -(f.y0 + d / 2)); paper.receiveShadow = true;
+    paper.userData = {kind: 'paper', z: 0.003, h: 0}; g.add(paper);
+  }
   scene.add(g); three.group = g;
+  // sun and shadow box around the plot
+  const cx = P.w / 2, cz = -P.d / 2, R = Math.max(P.w, P.d);
+  three.sun.position.set(cx - R * .6, R * 1.4, cz + R * .9); three.sun.target.position.set(cx, 0, cz);
+  Object.assign(three.sun.shadow.camera, {left: -R, right: R, top: R, bottom: -R, near: .5, far: R * 4}); three.sun.shadow.camera.updateProjectionMatrix();
+  // warm room lights for the night view
+  three.lights = [];
+  for (const r of p.scheme.rooms) {
+    if (['Passage', 'Stair', 'Dress', 'Parking', 'Balcony'].includes(r.kind) && r.w * r.d < 6) continue;
+    const l = new T.PointLight('#ffbf7a', 0, Math.max(r.w, r.d) * 2.2, 1.4);
+    l.position.set(r.x + r.w / 2, base + r.level * H + 2.3, -(r.y + r.d / 2)); l.userData = {level: r.level};
+    scene.add(l); three.lights.push(l);
+  }
   const fl = p.brief.floors;
   $('#lvl3d').innerHTML = `<option value="99">All floors</option>` + Array.from({length: fl}, (_, i) => `<option value="${i}">Up to ${i === 0 ? 'ground' : 'level ' + i}</option>`).join('');
-  const fp = p.scheme.footprint, c = new T.Vector3(fp.x + fp.w / 2, 1.5 * fl, -(fp.y + fp.d / 2));
-  const span = Math.max(fp.w, fp.d, 3 * fl) * (three.cam.aspect < 1 ? 2.1 : 1.25);
-  three.cam.position.set(c.x + span * 0.75, c.y + span * 0.6, c.z + span * 0.95);
-  M3.cam0 = three.cam.position.clone(); M3.tgt0 = c.clone(); three.ctl.target.copy(c); vis3d();
+  if (M3.mode === 'present' && fl > 1 && !three.lvlSet) { $('#lvl3d').value = '0'; }
+  const fp = p.scheme.footprint, c = new T.Vector3(fp.x + fp.w / 2, 1.2 * fl, -(fp.y + fp.d / 2));
+  const span = Math.max(fp.w, fp.d, 3 * fl) * (three.cam.aspect < 1 ? 2.0 : 1.2);
+  M3.cam0 = new T.Vector3(c.x + span * 0.55, c.y + span * 1.05, c.z + span * 0.75); M3.tgt0 = c.clone();
+  setMode(M3.mode);
 }
-const M3 = {mode: 'model', day: 0, timer: null, hl: null};
-$('#mode3d').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return;
-  $$('#mode3d button').forEach(x => x.setAttribute('aria-pressed', x === b)); M3.mode = b.dataset.v;
-  $('#ctl4d').classList.toggle('hidden', M3.mode !== '4d'); $('#gantt').classList.toggle('hidden', M3.mode !== '4d');
-  $('#ctlx').classList.toggle('hidden', M3.mode !== 'explode'); $('#ctlmodel').classList.toggle('hidden', M3.mode !== 'model');
-  if (M3.cam0) { const f = M3.mode === 'explode' ? 1.75 : 1, lift = M3.mode === 'explode' ? 2.5 * st.project.brief.floors : 0;
+function setMode(mode) {
+  M3.mode = mode;
+  $$('#mode3d button').forEach(x => x.setAttribute('aria-pressed', x.dataset.v === mode));
+  $('#ctl4d').classList.toggle('hidden', mode !== '4d'); $('#gantt').classList.toggle('hidden', mode !== '4d');
+  $('#ctlx').classList.toggle('hidden', mode !== 'explode'); $('#ctlmodel').classList.toggle('hidden', mode !== 'model');
+  $('#ctlp').classList.toggle('hidden', !['present', 'explode'].includes(mode));
+  if (M3.cam0) { const F = st.project.brief.floors, f = mode === 'explode' ? (M3.xby === 'layer' ? 2.0 : 1.6) : 1,
+    lift = mode === 'explode' ? (M3.xby === 'layer' ? 4.5 * F : 2.5 * F) : 0;
     three.ctl.target.copy(M3.tgt0).add(new three.T.Vector3(0, lift, 0));
     three.cam.position.copy(M3.tgt0).add(M3.cam0.clone().sub(M3.tgt0).multiplyScalar(f)).add(new three.T.Vector3(0, lift, 0)); }
-  if (M3.mode === '4d') { const sc = st.project.schedule; $('#slide4d').max = sc.working_days; if (!M3.day) M3.day = 0; gantt(); }
-  vis3d(); });
+  if (mode === '4d') { const sc = st.project.schedule; $('#slide4d').max = sc.working_days; gantt(); }
+  vis3d();
+}
+$('#mode3d').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setMode(b.dataset.v); });
+$('#daynight').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return;
+  $$('#daynight button').forEach(x => x.setAttribute('aria-pressed', x === b)); M3.night = b.dataset.v === 'night'; vis3d(); });
+$('#xby').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return;
+  $$('#xby button').forEach(x => x.setAttribute('aria-pressed', x === b)); M3.xby = b.dataset.v; setMode('explode'); });
+$('#lvl3d').addEventListener('change', () => { three.lvlSet = true; });
 $('#slide4d').addEventListener('input', e => { M3.day = +e.target.value; vis3d(); gantt(); });
 $('#slidex').addEventListener('input', vis3d);
 $('#play4d').onclick = () => {
@@ -542,40 +726,84 @@ function gantt() {
 }
 function explodeIndex(e) {
   const k = e.kind, lv = e.level || 0;
+  if (M3.xby === 'layer') {                 // slab · floors · furniture · walls · roof, storey by storey
+    if (k === 'footing') return -1.2;
+    if (k === 'plinth' || ((k === 'column' || k === 'beam') && lv === 0)) return -0.6;
+    if (k === 'floor') return lv * 4;
+    if (k === 'furniture') return lv * 4 + 1;
+    if (['wall', 'parapet', 'door', 'glass'].includes(k) || k === 'column') return (k === 'column' ? lv - 1 : lv) * 4 + 2;
+    if (k === 'beam' || k === 'slab') return (lv - 1) * 4 + 3;
+    return 0;
+  }
   if (k === 'footing') return -0.9;
   if (k === 'plinth' || ((k === 'column' || k === 'beam') && lv === 0)) return -0.35;
   if (k === 'column') return lv - 1;
   if (k === 'beam' || k === 'slab') return lv - 1 + 0.55;
   return lv;
 }
+function lighting(present) {
+  const {T, scene} = three, night = present && M3.night;
+  scene.background = new T.Color(night ? '#0b1736' : present ? '#eef2f6' : '#eef6fb');
+  three.hemi.intensity = night ? .45 : 1.5; three.hemi.color.set(night ? '#7f9cf5' : '#ffffff'); three.sun.intensity = night ? .08 : present ? 2.2 : 1.4;
+  three.sun.castShadow = present;
+  three.wallMat.color.set(night ? '#5b7bd6' : '#f8fafc');
+  (three.floorMats || []).forEach(m => { m.emissive.set(night ? '#ff9a3c' : '#000000'); m.emissiveIntensity = night ? .22 : 0; });
+  three.glassMat.emissive.set(night ? '#ffb347' : '#000000'); three.glassMat.emissiveIntensity = night ? 1.2 : 0;
+  if (three.paperMat) three.paperMat.color.set(night ? '#4a6bc4' : '#ffffff');
+  const lv = +$('#lvl3d').value;
+  three.lights.forEach(l => { l.intensity = night && l.userData.level <= lv ? 22 : 0; });
+  $('#viewer').classList.toggle('night', night);
+}
 function vis3d() {
   if (!three.group) return;
-  const mode = M3.mode, gap = 5 * (+$('#slidex').value / 100);
-  if (mode !== 'model') {
-    const sc = st.project.schedule, ph = Object.fromEntries(sc.tasks.map(t => [t.id, t])), active = [];
-    if (!M3.hl) M3.hl = new three.T.MeshStandardMaterial({color: '#f97316', emissive: '#7c2d12', roughness: .6});
-    three.group.children.forEach(m => { const e = m.userData; if (!e?.kind) return;
-      m.position.y = e.z + e.h / 2; if (m.userData.mat) { m.material = m.userData.mat; }
-      if (mode === 'explode') { m.visible = e.kind !== 'floor' || true; m.position.y += explodeIndex(e) * gap; return; }
+  const mode = M3.mode, gap = (M3.xby === 'layer' && mode === 'explode' ? 2.4 : 5) * (+$('#slidex').value / 100);
+  const present = mode === 'present' || mode === 'explode', lv = mode === 'explode' ? 99 : +$('#lvl3d').value;
+  lighting(present);
+  const p = st.project;
+  $('#vlabel').textContent = mode === 'present' ? `${p.scheme.areas.builtup_ft2} ft² · ${p.scheme.rooms.filter(r => r.kind === 'Bedroom').length} bedrooms · ${p.brief.facing}-facing`
+    : mode === 'explode' ? (M3.xby === 'layer' ? 'slab · floors · furniture · walls · roof' : 'storey by storey') : '';
+  three.group.children.forEach(m => { const e = m.userData; if (!e?.kind) return;
+    m.position.y = (e.kind === 'furniture' ? e.z : e.z + e.h / 2);
+    if (m.isMesh && e.model) m.material = present && e.present ? e.present : e.model;
+    if (e.kind === 'paper') { m.visible = present && $('#pPlan').checked && mode === 'present'; return; }
+    if (e.kind === 'ground') { m.visible = !present || !$('#pPlan').checked || mode === 'explode'; if (present) m.visible = false; return; }
+    if (mode === 'present') {
+      const roof = $('#pRoof').checked, F = p.brief.floors;
+      let v = ['floor', 'wall', 'parapet', 'door', 'glass', 'furniture', 'plinth'].includes(e.kind);
+      if (e.kind === 'slab') v = roof ? e.level <= Math.min(lv + 1, F) : e.level <= lv && e.level < F;
+      if (e.kind === 'slab' && !roof && e.level > lv) v = false;
+      if (['floor', 'wall', 'parapet', 'door', 'glass', 'furniture'].includes(e.kind) && e.level > lv) v = false;
+      m.visible = v; return;
+    }
+    if (mode === 'explode') {
+      const roof = $('#pRoof').checked || M3.xby === 'layer';
+      m.visible = !(e.kind === 'slab' && e.level === p.brief.floors && !roof) && !(e.level > lv && lv !== 99) &&
+        (M3.xby === 'layer' || e.kind !== 'furniture' || true);
+      m.position.y += explodeIndex(e) * gap; return;
+    }
+    if (mode === '4d') {
+      const sc = p.schedule, ph = Object.fromEntries(sc.tasks.map(t => [t.id, t]));
+      if (!M3.hl) M3.hl = new three.T.MeshStandardMaterial({color: '#f97316', emissive: '#7c2d12', roughness: .6});
+      if (e.kind === 'furniture') { m.visible = M3.day >= sc.working_days; return; }
       const t = ph[e.phase]; if (!t) { m.visible = M3.day >= sc.working_days; return; }
       m.visible = M3.day >= t.start;
-      if (M3.day >= t.start && M3.day < t.end) { m.userData.mat ||= m.material; m.material = M3.hl; } });
-    if (mode === '4d') {
-      sc.tasks.forEach(t => { if (M3.day >= t.start && M3.day < t.end) active.push(t.name); });
-      $('#day4d').textContent = `Day ${M3.day} · ${dayDate(M3.day)}`;
-      $('#act4d').textContent = active.length ? 'Now: ' + active.join(' · ') : (M3.day >= sc.working_days ? 'Handed over' : '');
+      if (m.isMesh && M3.day >= t.start && M3.day < t.end) m.material = M3.hl;
+      return;
     }
-    return;
-  }
-  three.group.children.forEach(m => { if (m.userData?.kind) { m.position.y = m.userData.z + m.userData.h / 2; if (m.userData.mat) m.material = m.userData.mat; } });
-  const lv = +$('#lvl3d').value, arch = $('#showArch').checked, str = $('#showStruct').checked, slab = $('#showSlab').checked;
-  three.group.children.forEach(m => { const e = m.userData; if (!e?.kind) return;
+    const arch = $('#showArch').checked, str = $('#showStruct').checked, slab = $('#showSlab').checked;
     const isStr = ['column', 'beam', 'footing'].includes(e.kind);
-    let v = isStr ? str : e.kind === 'slab' ? slab : arch;
+    let v = e.kind === 'furniture' ? false : isStr ? str : e.kind === 'slab' ? slab : arch;
     if (e.kind === 'slab' && e.level > lv) v = false;
     if (!isStr && e.kind !== 'slab' && e.kind !== 'plinth' && e.level > lv) v = false;
     if (e.kind === 'beam' && e.level > lv + 1) v = false;
-    m.visible = v; });
+    m.visible = v;
+  });
+  if (mode === '4d') {
+    const sc = p.schedule, active = [];
+    sc.tasks.forEach(t => { if (M3.day >= t.start && M3.day < t.end) active.push(t.name); });
+    $('#day4d').textContent = `Day ${M3.day} · ${dayDate(M3.day)}`;
+    $('#act4d').textContent = active.length ? 'Now: ' + active.join(' · ') : (M3.day >= sc.working_days ? 'Handed over' : '');
+  }
 }
 init();
 </script>

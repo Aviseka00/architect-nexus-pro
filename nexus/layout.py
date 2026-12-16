@@ -625,7 +625,12 @@ def _all(brief: Brief):
 
 
 def _full(brief: Brief, var: Variant):
-    return _finish(brief, var, _build(brief, var), full=True)
+    from .plantext import export
+    from .furniture import layout as furnish
+    s = _finish(brief, var, _build(brief, var), full=True)
+    s["plan_text"] = export(s)
+    s["furniture"] = furnish(s)
+    return s
 
 
 def generate(brief: Brief, top: int = 4):
@@ -659,7 +664,7 @@ def _finish(brief: Brief, var: Variant, built, full=True):
         r.zone = _zone(r.x + r.gw / 2, r.y + r.gd / 2, fx, fy, fw, fd)
     # master bedroom: the bedroom with best Vastu position, then largest
     beds = [r for r in rooms if r.kind == "Bedroom"]
-    if beds:
+    if beds and getattr(var, "template", None) != "custom":     # user-named plans keep their names
         good = VASTU["Master bedroom"][0]
         m = max(beds, key=lambda r: (good.get(r.zone, 0) if brief.vastu else 0, r.area, r.level))
         m.name = "Master bedroom"

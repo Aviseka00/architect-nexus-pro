@@ -21,6 +21,8 @@ from nexus.brief import Brief
 from nexus.drawing import all_sheets, to_svg
 from nexus.frame import portal
 from nexus.layout import Infeasible, generate, transform_for
+from nexus.plantext import PlanError
+from nexus.plantext import build as build_plan
 from nexus.project import build
 
 app = FastAPI(title="NEXUS Pro", version=VERSION,
@@ -36,6 +38,12 @@ class ProjectRequest(BaseModel):
     brief: Brief
     scheme_id: str = Field(max_length=80, pattern=r"^[a-z0-9-]+$")
     rates: Optional[dict[str, float]] = None
+    plan_text: Optional[str] = Field(None, max_length=20000, description="Edited plan; overrides scheme_id")
+
+
+class PlanRequest(BaseModel):
+    brief: Brief
+    plan_text: str = Field(max_length=20000)
 
 
 class ReviewRequest(ProjectRequest):
@@ -45,7 +53,9 @@ class ReviewRequest(ProjectRequest):
 
 def _project(req: ProjectRequest) -> dict:
     try:
-        return build(req.brief, req.scheme_id, req.rates)
+        return build(req.brief, req.scheme_id, req.rates, req.plan_text)
+    except PlanError as e:
+        raise HTTPException(422, {"message": "The plan has errors", "errors": e.errors})
     except KeyError:
         raise HTTPException(404, "That scheme no longer matches the brief - generate the layouts again")
     except Infeasible as e:
@@ -97,11 +107,27 @@ def layouts(req: LayoutRequest):
     return {"schemes": out, "zone": b.zone, "setbacks": b.setbacks}
 
 
+@app.post("/api/plan")
+def plan(req: PlanRequest):
+    """Rebuild a user-edited text plan into a full scheme (checks, doors, windows, furniture)."""
+    try:
+        s = build_plan(req.brief, req.plan_text)
+    except PlanError as e:
+        raise HTTPException(422, {"message": "The plan has errors", "errors": e.errors})
+    from nexus.drawing import floor_plan
+    T = transform_for(req.brief)
+    return dict(s, plans=[to_svg(floor_plan(req.brief, s, None, T, lv), px_per_m=36) for lv in range(req.brief.floors)])
+
+
 @app.post("/api/project")
 def project(req: ProjectRequest):
     p = _project(req)
     sheets = all_sheets(req.brief, p["scheme"], p["structure"], transform_for(req.brief))
     p["sheets"] = [dict(title=s.title, svg=to_svg(s, px_per_m=36)) for s in sheets]
+    from nexus.drawing import floor_plan, svg_frame
+    bp = floor_plan(req.brief, p["scheme"], None, transform_for(req.brief), 0)
+    bp.title, bp.subtitle = p["scheme"].get("name", "Ground floor"), ""
+    p["blueprint"] = dict(svg=to_svg(bp, px_per_m=80, pad=1.5, title=False), frame=svg_frame(bp, 80, 1.5, False))
     return p
 
 
@@ -113,12 +139,13 @@ MEDIA = {
     "csv": ("text/csv", "NEXUS-boq.csv"),
     "bbs": ("text/csv", "NEXUS-bar-bending-schedule.csv"),
     "schedule": ("text/csv", "NEXUS-construction-schedule.csv"),
+    "arch": ("text/plain", "nexus.arch"),
     "json": ("application/json", "NEXUS-project.json"),
 }
 
 
 @app.post("/api/export/{fmt}")
-def export(fmt: Literal["pdf", "dxf", "ifc", "zip", "csv", "bbs", "schedule", "json"], req: ProjectRequest):
+def export(fmt: Literal["pdf", "dxf", "ifc", "zip", "csv", "bbs", "schedule", "arch", "json"], req: ProjectRequest):
     p = _project(req)
     b = req.brief
     if fmt == "pdf":
@@ -135,6 +162,9 @@ def export(fmt: Literal["pdf", "dxf", "ifc", "zip", "csv", "bbs", "schedule", "j
         data = exports.bbs_csv(p)
     elif fmt == "schedule":
         data = exports.schedule_csv(p)
+    elif fmt == "arch":
+        from nexus.archlang import export as to_arch
+        data = to_arch(p, b).encode()
     else:
         import json
         data = json.dumps(p, indent=1, default=str).encode()

@@ -9,10 +9,15 @@ from .layout import find, transform_for
 _CACHE: dict = {}
 
 
-def build(brief: Brief, scheme_id: str, rate_overrides: dict | None = None) -> dict:
-    key = (brief.key(), scheme_id)
+def build(brief: Brief, scheme_id: str, rate_overrides: dict | None = None, plan_text: str | None = None) -> dict:
+    import hashlib
+    key = (brief.key(), scheme_id, hashlib.sha1((plan_text or "").encode()).hexdigest())
     if key not in _CACHE:
-        scheme = find(brief, scheme_id)
+        if plan_text:
+            from .plantext import build as build_plan
+            scheme = build_plan(brief, plan_text)
+        else:
+            scheme = find(brief, scheme_id)
         T = transform_for(brief)
         struct = _clean(structure.design(brief, scheme, T))
         services = mep.design(brief, scheme)

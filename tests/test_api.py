@@ -82,3 +82,31 @@ def test_schedule_skips_sundays():
     for t in p["schedule"]["tasks"]:
         assert date.fromisoformat(t["start_date"]).weekday() != 6
         assert date.fromisoformat(t["end_date"]).weekday() != 6
+
+
+def test_plan_text_edit_and_rebuild():
+    s = client.post("/api/layouts", json={"brief": BRIEF}).json()["schemes"][0]
+    text = s["plan_text"]
+    assert "floor 0" in text and "bands:" in text
+    edited = text.replace("Puja 1.20", "Pooja room 1.50")
+    r = client.post("/api/plan", json={"brief": BRIEF, "plan_text": edited})
+    assert r.status_code == 200, r.text
+    c = r.json()
+    assert c["custom"] and c["id"].startswith("custom-") and any(x["name"] == "Pooja room" for x in c["rooms"])
+    p = client.post("/api/project", json={"brief": BRIEF, "scheme_id": c["id"], "plan_text": edited}).json()
+    assert p["scheme"]["id"] == c["id"] and p["structure"]["columns"] and p["blueprint"]["svg"].startswith("<svg")
+    bad = client.post("/api/plan", json={"brief": BRIEF, "plan_text": edited.replace("size 7.94", "size 19.00")})
+    assert bad.status_code == 422 and bad.json()["detail"]["errors"][0]["line"] > 0
+
+
+def test_furniture_and_archlang_export():
+    s = client.post("/api/layouts", json={"brief": BRIEF}).json()["schemes"][0]
+    types = {f["type"] for f in s["furniture"]}
+    assert {"bed", "wc", "car", "stair"} <= types
+    for f in s["furniture"]:
+        r = next(x for x in s["rooms"] if x["id"] == f["room"])
+        assert r["x"] - 1e-6 <= f["x"] and f["x"] + f["w"] <= r["x"] + r["w"] + 1e-6
+        assert r["y"] - 1e-6 <= f["y"] and f["y"] + f["d"] <= r["y"] + r["d"] + 1e-6
+    arch = client.post("/api/export/arch", json={"brief": BRIEF, "scheme_id": s["id"]}).text
+    assert arch.count("level ") == BRIEF["floors"] and "walls from rooms" in arch and "stair id=st" in arch
+    assert arch.count("{") == arch.count("}")

@@ -562,6 +562,8 @@ def to_zip(project: dict, brief) -> bytes:
         z.writestr("NEXUS-boq.csv", boq_csv(project))
         z.writestr("NEXUS-bar-bending-schedule.csv", bbs_csv(project))
         z.writestr("NEXUS-construction-schedule.csv", schedule_csv(project))
+        from .archlang import export as to_arch
+        z.writestr("nexus.arch", to_arch(project, brief))
         for kind, typ, sh in detail_sheets(project):
             z.writestr(f"details/{kind}-{typ}.svg", to_svg(sh, px_per_m=170 if kind == "beam" else 110, pad=0.3))
         z.writestr("NEXUS-project.json", json.dumps(project, indent=1, default=str))
@@ -573,6 +575,7 @@ def to_zip(project: dict, brief) -> bytes:
                    "NEXUS-drawings.dxf       plans, elevation and framing plans in millimetres (AutoCAD/LibreCAD)\n"
                    "NEXUS-model.ifc          IFC4 BIM model with 4D work schedule (BlenderBIM/Bonsai, FreeCAD, Revit, BIMvision)\n"
                    "NEXUS-construction-schedule.csv  4D programme: tasks, dates, predecessors, critical path\n"
+                   "nexus.arch               ArchLang plan (compile with: npx @chanmeng666/archlang compile nexus.arch)\n"
                    "NEXUS-boq.csv            bill of quantities (Excel)\n"
                    "NEXUS-bar-bending-schedule.csv  bar bending schedule with cut lengths and weights\n"
                    "details/*.svg            reinforcement details for every beam, column and footing type\n"

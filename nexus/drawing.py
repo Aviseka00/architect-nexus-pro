@@ -17,7 +17,7 @@ LAYER_STYLE = {   # (stroke, width in mm at 1:100, fill)
     "GRID": ("#dc2626", 0.13, None), "COLUMN": ("#111827", 0.2, "#111827"), "BEAM": ("#7c3aed", 0.25, None),
     "FOOTING": ("#92400e", 0.25, "#fde68a"), "ROOM": (None, 0, None), "NORTH": ("#111827", 0.25, None),
     "STAIR": ("#4b5563", 0.13, None), "ELEV": ("#111827", 0.3, None), "GLASS": ("#0e7490", 0.18, "#cffafe"),
-    "GROUND": ("#78350f", 0.5, None), "TITLE": ("#111827", 0, None),
+    "GROUND": ("#78350f", 0.5, None), "TITLE": ("#111827", 0, None), "FURN": ("#64748b", 0.12, "#ffffff"),
 }
 ROOM_FILL = {"Bedroom": "#eef2ff", "Living": "#fef3c7", "Dining": "#fef9c3", "Kitchen": "#fee2e2", "Bath": "#e0f2fe",
              "Common bath": "#e0f2fe", "Puja": "#fae8ff", "Stair": "#f3f4f6", "Passage": "#f9fafb", "Parking": "#f5f5f4",
@@ -209,6 +209,9 @@ def floor_plan(brief, scheme, struct, transform, level):
                 sh.line((r["x"] + r["w"] * 0.25, r["y"] + r["d"] / 2), (r["x"] + r["w"], r["y"] + r["d"] / 2), "STAIR")
             else:
                 sh.line((r["x"] + r["w"] / 2, r["y"] + r["d"] * 0.25), (r["x"] + r["w"] / 2, r["y"] + r["d"]), "STAIR")
+    for it in scheme.get("furniture", []):
+        if it["level"] == level and it["type"] != "stair":
+            _furn(sh, it)
     # columns
     if struct:
         for c in struct["columns"]:
@@ -234,6 +237,54 @@ def floor_plan(brief, scheme, struct, transform, level):
     _dim(sh, (0, -2.6 if brief.facing != "South" else P["d"] + 2.6), (P["w"], -2.6 if brief.facing != "South" else P["d"] + 2.6),
          f"PLOT {ft_in(P['w'])} ({P['w']:.2f} m)")
     return sh
+
+
+def _furn(sh, it):
+    """Plan symbol of a furniture item."""
+    x, y, w, d, f, t = it["x"], it["y"], it["w"], it["d"], it["face"], it["type"]
+    rect = [(x, y), (x + w, y), (x + w, y + d), (x, y + d)]
+    sh.poly(rect, "FURN", fill="#ffffff")
+    cx, cy = x + w / 2, y + d / 2
+    back = {"N": ("y", y), "S": ("y", y + d), "E": ("x", x), "W": ("x", x + w)}[f]   # side against the wall
+
+    def band(depth):          # strip along the back side
+        if back[0] == "y":
+            y0 = back[1] if f == "N" else back[1] - depth
+            return [(x, y0), (x + w, y0), (x + w, y0 + depth), (x, y0 + depth)]
+        x0 = back[1] if f == "E" else back[1] - depth
+        return [(x0, y), (x0 + depth, y), (x0 + depth, y + d), (x0, y + d)]
+    if t == "bed":
+        sh.poly(band(0.35), "FURN")
+        sh.poly(band(0.08), "FURN", fill="#e2e8f0")
+    elif t in ("sofa", "armchair"):
+        sh.poly(band(0.22), "FURN", fill="#e2e8f0")
+    elif t == "wc":
+        sh.poly(band(0.18), "FURN")
+        off = {"N": (0, 0.12), "S": (0, -0.12), "E": (0.12, 0), "W": (-0.12, 0)}[f]
+        sh.circle((cx + off[0], cy + off[1]), min(w, d) * 0.42, "FURN", fill="#ffffff")
+    elif t in ("basin", "sink_unit", "washer"):
+        sh.circle((cx, cy), min(w, d) * 0.35, "FURN", fill="#ffffff")
+    elif t == "shower":
+        sh.line((x, y), (x + w, y + d), "FURN")
+        sh.line((x + w, y), (x, y + d), "FURN")
+    elif t == "counter":
+        n = max(w, d)
+        along_x = w >= d
+        for k, rad in ((0.25, 0.08), (0.55, 0.06)):           # sink and hob burners
+            px, py = (x + w * k, cy) if along_x else (cx, y + d * k)
+            sh.circle((px, py), rad, "FURN", fill="#ffffff")
+    elif t == "car":
+        along_y = d > w
+        if along_y:
+            sh.poly([(x + 0.15, y + d * 0.3), (x + w - 0.15, y + d * 0.3), (x + w - 0.15, y + d * 0.68), (x + 0.15, y + d * 0.68)], "FURN")
+        else:
+            sh.poly([(x + w * 0.3, y + 0.15), (x + w * 0.68, y + 0.15), (x + w * 0.68, y + d - 0.15), (x + w * 0.3, y + d - 0.15)], "FURN")
+    elif t == "dining_table":
+        pass
+    elif t in ("wardrobe", "bookshelf"):
+        sh.line((x, y), (x + w, y + d), "FURN")
+    elif t == "mandir":
+        sh.poly(band(0.15), "FURN", fill="#fde68a")
 
 
 def _dim(sh, a, b, label, vertical=False):
@@ -366,7 +417,8 @@ def all_sheets(brief, scheme, struct, transform):
 
 
 # --- SVG ---------------------------------------------------------------------
-def to_svg(sheet: Sheet, px_per_m=40, pad=1.2, title=True):
+def svg_frame(sheet: Sheet, px_per_m=40, pad=1.2, title=True):
+    """Metres <-> SVG pixels: pixel (0, 0) is metre (x0, y1); px_per_m pixels per metre."""
     x0, y0, x1, y1 = sheet.bounds()
     x0 -= pad
     y0 -= pad
@@ -375,7 +427,14 @@ def to_svg(sheet: Sheet, px_per_m=40, pad=1.2, title=True):
     fs_title = max(14.0, min(0.42 * px_per_m, 0.035 * W0, 30.0))
     band = fs_title * 2.6 if title else 0
     y1 += pad + band / px_per_m
-    W, H = (x1 - x0) * px_per_m, (y1 - y0) * px_per_m
+    return dict(x0=x0, y0=y0, x1=x1, y1=y1, px=px_per_m, fs_title=fs_title,
+                width=(x1 - x0) * px_per_m, height=(y1 - y0) * px_per_m)
+
+
+def to_svg(sheet: Sheet, px_per_m=40, pad=1.2, title=True):
+    fr = svg_frame(sheet, px_per_m, pad, title)
+    x0, y0, x1, y1, fs_title = fr["x0"], fr["y0"], fr["x1"], fr["y1"], fr["fs_title"]
+    W, H = fr["width"], fr["height"]
 
     def P(p):
         return (p[0] - x0) * px_per_m, (y1 - p[1]) * px_per_m
