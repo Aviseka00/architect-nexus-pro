@@ -123,3 +123,22 @@ class DrainRequest(BaseModel):
 @app.post("/civil/drainage")
 def drain_api(req:DrainRequest):
     return drainage(req.length,req.fall_mm)
+
+from planning import study, elevation
+from datetime import date
+class PlanningRequest(EngineeringRequest):
+    start: date
+    durations: list[int]=Field(min_length=6,max_length=6)
+    occupants: int=Field(4,ge=1,le=1000)
+    watts: float=Field(30,ge=0,le=1000)
+    voltage: float=Field(230,gt=0)
+    pf: float=Field(.9,gt=0,le=1)
+    water: float=Field(135,ge=0,le=1000)
+    cooling: float=Field(100,ge=0,le=1000)
+@app.post("/planning")
+def planning_api(req:PlanningRequest):
+    if any(d<1 or d>3650 for d in req.durations): raise HTTPException(400,"Invalid durations")
+    return study(selected(req),req.start.isoformat(),req.durations,req.occupants,req.watts,req.voltage,req.pf,req.water,req.cooling)
+@app.post("/cad/elevation")
+def elevation_api(req:EngineeringRequest):
+    return Response(elevation(selected(req)),media_type="image/svg+xml")
