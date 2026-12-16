@@ -101,3 +101,25 @@ def engineering(req:EngineeringRequest):
 @app.post("/cad/dxf")
 def cad(req:EngineeringRequest):
     return Response(dxf(selected(req)),media_type="application/dxf",headers={"Content-Disposition":"attachment; filename=nexus-concept.dxf"})
+
+from civil import quantities, beam, drainage
+class QuantityRequest(EngineeringRequest):
+    wall_mm: float=Field(150,gt=0,le=600)
+    height_m: float=Field(3,gt=0,le=10)
+@app.post("/civil/quantities")
+def quantity_api(req:QuantityRequest):
+    return quantities(selected(req),req.thickness,req.wall_mm,req.height_m)
+class BeamRequest(BaseModel):
+    span: float=Field(gt=0,le=100)
+    udl: float=Field(ge=0,le=10000)
+    modulus: float=Field(gt=0,le=1000)
+    inertia: float=Field(gt=0,le=100)
+@app.post("/civil/beam")
+def beam_api(req:BeamRequest):
+    return beam(req.span,req.udl,req.modulus,req.inertia)
+class DrainRequest(BaseModel):
+    length: float=Field(gt=0,le=10000)
+    fall_mm: float=Field(ge=0,le=100000)
+@app.post("/civil/drainage")
+def drain_api(req:DrainRequest):
+    return drainage(req.length,req.fall_mm)
