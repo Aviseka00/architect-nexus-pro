@@ -142,3 +142,17 @@ def planning_api(req:PlanningRequest):
 @app.post("/cad/elevation")
 def elevation_api(req:EngineeringRequest):
     return Response(elevation(selected(req)),media_type="image/svg+xml")
+
+from frame import portal
+class PortalRequest(BaseModel):
+    span: float=Field(gt=0,le=30)
+    height: float=Field(gt=0,le=20)
+    E: float=Field(gt=0,le=500)
+    A: float=Field(gt=0,le=10)
+    I: float=Field(gt=0,le=10)
+    vertical: float=Field(ge=0,le=10000)
+    horizontal: float=Field(ge=-10000,le=10000)
+@app.post("/civil/portal")
+def portal_api(p:PortalRequest):
+    try: return portal(p.span,p.height,p.E,p.A,p.I,p.vertical,p.horizontal)
+    except (ValueError,ArithmeticError) as e: raise HTTPException(422,str(e))
