@@ -98,7 +98,7 @@ def estimate(brief, scheme, struct, mep, overrides: dict | None = None):
     roof_parapet = 2 * (fp["w"] + fp["d"])
     q["rcc"] = (sum(f["concrete_m3"] for f in struct["footings"]) + sum(c["concrete_m3"] for c in struct["columns"])
                 + sum(b["concrete_m3"] for b in struct["beams"]) + slab + stair + lintel_len * 0.23 * 0.15)
-    q["steel"] = struct["steel_total_kg"] + lintel_len * 2.5 + stair * 90
+    q["steel"] = struct["steel_total_kg"] + lintel_len * 2.5
     q["formwork"] = (sum(2 * (c["b_mm"] + c["h_mm"]) / 1000 * sum(s["length_m"] for s in c["storeys"]) for c in struct["columns"])
                      + sum((b["b_mm"] + 2 * (b["D_mm"] - struct["slabs"]["thickness_mm"])) / 1000 * b["span_m"] for b in struct["beams"] if b["level"] > 0)
                      + sum(2 * b["D_mm"] / 1000 * b["span_m"] for b in struct["beams"] if b["level"] == 0)

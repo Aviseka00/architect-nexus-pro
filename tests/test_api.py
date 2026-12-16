@@ -41,3 +41,16 @@ def test_bad_input_is_rejected():
     assert client.post("/api/project", json={"brief": BRIEF, "scheme_id": "t9-nope"}).status_code == 404
     assert client.post("/api/project", json={"brief": BRIEF, "scheme_id": "<script>"}).status_code == 422
     assert client.post("/ai/review", json={"brief": BRIEF, "scheme_id": "t5", "access_code": "x"}).status_code == 403
+
+
+def test_member_details_and_bbs_export():
+    s = client.post("/api/layouts", json={"brief": BRIEF}).json()["schemes"][0]
+    body = {"brief": BRIEF, "scheme_id": s["id"]}
+    p = client.post("/api/project", json=body).json()
+    for kind, key in (("beam", "beams"), ("column", "columns"), ("footing", "footings")):
+        mid = p["structure"][key][0]["id"]
+        r = client.post(f"/api/detail/{kind}/{mid}", json=body)
+        assert r.status_code == 200 and r.json()["svg"].startswith("<svg")
+    assert client.post("/api/detail/beam/NOPE", json=body).status_code == 404
+    r = client.post("/api/export/bbs", json=body)
+    assert r.status_code == 200 and b"Bar mark" in r.content

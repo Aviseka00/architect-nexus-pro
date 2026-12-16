@@ -57,9 +57,23 @@ class Sheet:
                 xs += [g["c"][0] - g["r"], g["c"][0] + g["r"]]
                 ys += [g["c"][1] - g["r"], g["c"][1] + g["r"]]
             elif kind == "text":
-                xs.append(g["p"][0])
-                ys.append(g["p"][1])
+                w = len(g["s"]) * g["size"] * 0.55
+                x, y = g["p"]
+                if g["rot"]:
+                    xs += [x - g["size"], x + g["size"]]
+                    ys += [y - w / 2, y + w / 2]
+                else:
+                    lo = {"start": x, "middle": x - w / 2, "end": x - w}[g["anchor"]]
+                    xs += [lo, lo + w]
+                    ys += [y - g["size"], y + g["size"]]
         return min(xs), min(ys), max(xs), max(ys)
+
+
+def col_xy(c, transform):
+    """Column plan size along global x and y (h is measured along the local u axis)."""
+    p0, p1 = transform(0, 0), transform(1, 0)
+    b, h = c["b_mm"] / 1000, c["h_mm"] / 1000
+    return (h, b) if abs(p1[0] - p0[0]) > 0.5 else (b, h)
 
 
 def ft_in(m):
@@ -198,7 +212,7 @@ def floor_plan(brief, scheme, struct, transform, level):
     # columns
     if struct:
         for c in struct["columns"]:
-            b, h = c["b_mm"] / 1000, c["h_mm"] / 1000
+            b, h = col_xy(c, transform)
             sh.poly([(c["x"] - b / 2, c["y"] - h / 2), (c["x"] + b / 2, c["y"] - h / 2), (c["x"] + b / 2, c["y"] + h / 2),
                      (c["x"] - b / 2, c["y"] + h / 2)], "COLUMN", fill="#111827")
     # labels
@@ -269,7 +283,7 @@ def framing_plan(brief, scheme, struct, transform, level):
             sh.line((p[0] + t, p[1]), (q[0] + t, q[1]), "BEAM", dash=(0.15, 0.08))
             sh.text((p[0] - 0.22, (p[1] + q[1]) / 2), f"{b['id']} {b['b_mm']}x{b['D_mm']}", "TEXT", 0.15, rot=90)
     for c in struct["columns"]:
-        b_, h_ = c["b_mm"] / 1000, c["h_mm"] / 1000
+        b_, h_ = col_xy(c, transform)
         sh.poly([(c["x"] - b_ / 2, c["y"] - h_ / 2), (c["x"] + b_ / 2, c["y"] - h_ / 2), (c["x"] + b_ / 2, c["y"] + h_ / 2),
                  (c["x"] - b_ / 2, c["y"] + h_ / 2)], "COLUMN", fill="#111827")
         sh.text((c["x"] + 0.35, c["y"] + 0.3), c["id"], "TEXT", 0.17, anchor="start", bold=True)
@@ -357,7 +371,10 @@ def to_svg(sheet: Sheet, px_per_m=40, pad=1.2, title=True):
     x0 -= pad
     y0 -= pad
     x1 += pad
-    y1 += pad + (1.2 if title else 0)
+    W0 = (x1 - x0) * px_per_m
+    fs_title = max(14.0, min(0.42 * px_per_m, 0.035 * W0, 30.0))
+    band = fs_title * 2.6 if title else 0
+    y1 += pad + band / px_per_m
     W, H = (x1 - x0) * px_per_m, (y1 - y0) * px_per_m
 
     def P(p):
@@ -400,9 +417,9 @@ def to_svg(sheet: Sheet, px_per_m=40, pad=1.2, title=True):
             out.append(f'<text x="{x:.1f}" y="{y:.1f}" font-size="{fs:.1f}" text-anchor="{anchor}" dominant-baseline="middle" '
                        f'fill="{color}"{" font-weight=\"700\"" if g["bold"] else ""}{rot}>{html.escape(g["s"])}</text>')
     if title:
-        out.append(f'<text x="{pad * px_per_m:.1f}" y="{(0.7) * px_per_m:.1f}" font-size="{0.42 * px_per_m:.1f}" font-weight="700" '
+        out.append(f'<text x="{min(pad * px_per_m, 24):.1f}" y="{fs_title * 1.2:.1f}" font-size="{fs_title:.1f}" font-weight="700" '
                    f'fill="#111827">{html.escape(sheet.title)}</text>')
-        out.append(f'<text x="{pad * px_per_m:.1f}" y="{(1.15) * px_per_m:.1f}" font-size="{0.26 * px_per_m:.1f}" '
+        out.append(f'<text x="{min(pad * px_per_m, 24):.1f}" y="{fs_title * 2.1:.1f}" font-size="{fs_title * 0.6:.1f}" '
                    f'fill="#4b5563">{html.escape(sheet.subtitle)}</text>')
     out.append("</svg>")
     return "".join(out)

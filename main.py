@@ -111,12 +111,13 @@ MEDIA = {
     "ifc": ("application/x-step", "NEXUS-model.ifc"),
     "zip": ("application/zip", "NEXUS-design-package.zip"),
     "csv": ("text/csv", "NEXUS-boq.csv"),
+    "bbs": ("text/csv", "NEXUS-bar-bending-schedule.csv"),
     "json": ("application/json", "NEXUS-project.json"),
 }
 
 
 @app.post("/api/export/{fmt}")
-def export(fmt: Literal["pdf", "dxf", "ifc", "zip", "csv", "json"], req: ProjectRequest):
+def export(fmt: Literal["pdf", "dxf", "ifc", "zip", "csv", "bbs", "json"], req: ProjectRequest):
     p = _project(req)
     b = req.brief
     if fmt == "pdf":
@@ -129,11 +130,33 @@ def export(fmt: Literal["pdf", "dxf", "ifc", "zip", "csv", "json"], req: Project
         data = exports.to_zip(p, b)
     elif fmt == "csv":
         data = exports.boq_csv(p)
+    elif fmt == "bbs":
+        data = exports.bbs_csv(p)
     else:
         import json
         data = json.dumps(p, indent=1, default=str).encode()
     media, name = MEDIA[fmt]
     return Response(data, media_type=media, headers={"Content-Disposition": f'attachment; filename="{name}"'})
+
+
+@app.post("/api/detail/{kind}/{member_id}")
+def detail(kind: Literal["beam", "column", "footing"], member_id: str, req: ProjectRequest):
+    """Reinforcement detail drawing (SVG) of one member."""
+    from nexus.detailing import beam_detail, column_detail, footing_detail
+    if len(member_id) > 40:
+        raise HTTPException(422, "Bad member id")
+    st = _project(req)["structure"]
+    pool = {"beam": st["beams"], "column": st["columns"], "footing": st["footings"]}[kind]
+    m = next((x for x in pool if x["id"] == member_id), None)
+    if m is None:
+        raise HTTPException(404, "No such member")
+    if kind == "beam":
+        sh, px = beam_detail(m, st["slabs"]["thickness_mm"]), 170
+    elif kind == "column":
+        sh, px = column_detail(m), 110
+    else:
+        sh, px = footing_detail(m), 160
+    return {"svg": to_svg(sh, px_per_m=px, pad=0.3)}
 
 
 # --- optional AI second opinion -------------------------------------------------

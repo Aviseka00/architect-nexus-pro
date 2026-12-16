@@ -14,7 +14,7 @@ def build(brief: Brief, scheme_id: str, rate_overrides: dict | None = None) -> d
     if key not in _CACHE:
         scheme = find(brief, scheme_id)
         T = transform_for(brief)
-        struct = structure.design(brief, scheme, T)
+        struct = _clean(structure.design(brief, scheme, T))
         services = mep.design(brief, scheme)
         if len(_CACHE) > 32:
             _CACHE.clear()
@@ -62,8 +62,11 @@ def model3d(brief: Brief, scheme: dict, struct: dict) -> dict:
     for k in range(1, brief.floors + 1):
         els.append(dict(kind="slab", level=k, x=fp["x"], y=fp["y"], z=base + k * H - t, w=fp["w"], d=fp["d"], h=t))
     els.append(dict(kind="plinth", level=0, x=fp["x"] - 0.3, y=fp["y"] - 0.3, z=0, w=fp["w"] + 0.6, d=fp["d"] + 0.6, h=base - 0.02))
+    from .layout import transform_for as _tf
+    T = _tf(brief)
     for c in struct["columns"]:
-        b, h = c["b_mm"] / 1000, c["h_mm"] / 1000
+        from .drawing import col_xy
+        b, h = col_xy(c, T)
         els.append(dict(kind="column", level=0, x=c["x"] - b / 2, y=c["y"] - h / 2, z=-1.1, w=b, d=h,
                         h=1.1 + base + brief.floors * H, id=c["id"]))
     from .layout import transform_for
@@ -101,3 +104,21 @@ def _box(kind, seg, z, h, level):
         y, d = min(ay, by), abs(by - ay)
         x, w = ax - t / 2, t
     return dict(kind=kind, level=level, x=round(x, 4), y=round(y, 4), z=round(z, 4), w=round(w, 4), d=round(d, 4), h=round(h, 4))
+
+
+def _clean(o):
+    """Convert numpy scalars/arrays and tuples to plain JSON types."""
+    import numpy as np
+    if isinstance(o, dict):
+        return {k: _clean(v) for k, v in o.items()}
+    if isinstance(o, (list, tuple)):
+        return [_clean(v) for v in o]
+    if isinstance(o, np.ndarray):
+        return _clean(o.tolist())
+    if isinstance(o, np.bool_):
+        return bool(o)
+    if isinstance(o, np.integer):
+        return int(o)
+    if isinstance(o, np.floating):
+        return float(o)
+    return o

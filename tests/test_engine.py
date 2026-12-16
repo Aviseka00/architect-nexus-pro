@@ -151,3 +151,51 @@ def test_cost_is_plausible(delhi):
     c = p["cost"]
     assert 1500 < c["per_ft2"] < 4000
     assert 2.5 < c["material_summary"]["steel_tonnes"] * 1000 / c["builtup_ft2"] < 6   # kg/ft2
+
+
+def test_3d_analysis_checks_pass_in_zone_iv(delhi):
+    _, p = delhi
+    st = p["structure"]
+    assert st["analysis"]["combinations"] == 49
+    assert st["drift"]["ok"] and st["drift"]["max_ratio"] <= 0.004
+    assert st["strong_column"]["ok"] and st["strong_column"]["min_ratio"] >= 1.4
+
+
+def test_load_trail_adds_up(delhi):
+    _, p = delhi
+    cl = p["structure"]["calc"]
+    for sl in cl["slabs"]:
+        assert sum(i["value"] for i in sl["items"]) == pytest.approx(sl["dead_kPa"], abs=0.01)
+    for b in cl["beams"]:
+        assert sum(c["dead"] for c in b["components"]) == pytest.approx(b["dead"], abs=0.02)
+    w = cl["seismic"]
+    assert sum(x["total"] for x in w["weights"]) == pytest.approx(w["W"], abs=0.5)
+
+
+def test_gravity_reactions_equal_applied_load(delhi):
+    _, p = delhi
+    st = p["structure"]
+    applied = sum(b["span_m"] * (c["dead"] + c["live"]) for b, c in zip(st["beams"], st["calc"]["beams"]))
+    applied += sum(c["b_mm"] * c["h_mm"] / 1e6 * sum(s["length_m"] for s in c["storeys"]) * 25 for c in st["columns"])
+    base = sum(c["storeys"][0]["P_dead_kN"] + c["storeys"][0]["P_live_kN"] for c in st["columns"])
+    assert base == pytest.approx(applied, rel=1e-3)   # column self weight (incl. stub) is applied at segment tops
+
+
+def test_beam_detailing_rules(delhi):
+    _, p = delhi
+    for b in p["structure"]["beams"]:
+        prov, req = b["steel_prov_mm2"], b["steel_req_mm2"]
+        assert prov["bottom"] >= req["bottom"] - 1 and prov["top_left"] >= req["top_left"] - 1
+        assert prov["bottom"] >= 0.5 * max(prov["top_left"], prov["top_right"]) - 1     # IS 13920 6.2.3
+        assert b["bars"]["stirrup"][1] <= 100 and b["bars"]["stirrup"][1] <= b["d_mm"] / 4
+        assert b["deflection"]["ok"]
+        assert len(b["diagram"]["M_max"]) == 21
+
+
+def test_bar_bending_schedule(delhi):
+    _, p = delhi
+    bb = p["structure"]["bbs"]
+    assert set(bb["totals"]) >= {"Beams", "Columns", "Footings", "Slabs"}
+    for r in bb["rows"][:50]:
+        assert r["weight_kg"] == pytest.approx(r["nos"] * r["cut_length_m"] * r["dia"] ** 2 / 162, rel=0.01)
+    assert bb["total_kg"] == pytest.approx(sum(bb["totals"].values()) * 1.03, rel=1e-3)

@@ -12,7 +12,7 @@ from datetime import date
 from .drawing import LAYER_STYLE, Sheet, all_sheets, to_svg
 from .layout import transform_for
 
-_PDF_SAFE = str.maketrans({"•": "-", "φ": "Ø", "₹": "Rs ", "—": "-", "–": "-", "’": "'", "“": '"', "”": '"', "≤": "<=", "≥": ">="})
+_PDF_SAFE = str.maketrans({"Σ": "Sum ", "√": "sqrt", "−": "-", "τ": "tau", "•": "-", "φ": "Ø", "₹": "Rs ", "—": "-", "–": "-", "’": "'", "“": '"', "”": '"', "≤": "<=", "≥": ">="})
 
 
 def pdf_safe(s) -> str:
@@ -38,6 +38,7 @@ def to_dxf(project: dict, brief) -> bytes:
             if stroke:
                 lay.rgb = _hex(stroke)
     sheets = all_sheets(brief, project["scheme"], project["structure"], transform_for(brief))
+    sheets += [sh for _, _, sh in detail_sheets(project)]
     ox = 0.0
     for sh in sheets:
         x0, y0, x1, y1 = sh.bounds()
@@ -173,12 +174,12 @@ def to_pdf(project: dict, brief) -> bytes:
         def draw(self):
             c = self.canv
             x0, y0, x1, y1 = self.sheet.bounds()
-            pad = 1.0
+            pad = min(1.0, 0.05 * max(x1 - x0, y1 - y0))
             sx = (self.w) / (x1 - x0 + 2 * pad)
             sy = (self.h - 18 * mm) / (y1 - y0 + 2 * pad)
             s = min(sx, sy)
             den = round(1000 / (s / mm))
-            den = next((d for d in (20, 25, 50, 75, 100, 125, 150, 200, 250, 300, 400, 500) if d >= den), den)
+            den = next((d for d in (10, 15, 20, 25, 30, 40, 50, 75, 100, 125, 150, 200, 250, 300, 400, 500) if d >= den), den)
             s = 1000 / den * mm
 
             def P(p):
@@ -303,10 +304,56 @@ def to_pdf(project: dict, brief) -> bytes:
         ["Seismic", f"Zone {sz['zone']} (Z = {sz['Z']}), I = {sz['I']}, R = {sz['R']}, soil {sz['soil']}; W = {sz['seismic_weight_kN']} kN; "
                     f"Ah = {sz['u']['Ah']} / {sz['v']['Ah']}; VB = {sz['u']['VB_kN']} / {sz['v']['VB_kN']} kN (two directions)"],
         ["System", sz["system"]],
-        ["Combinations", ", ".join(st["combinations"])],
+        ["Analysis", f"{st['analysis']['method']}; {st['analysis']['nodes']} nodes, {st['analysis']['members']} members, "
+                     f"{st['analysis']['combinations']} load combinations"],
+        ["Combinations", "1.5(DL+LL); 1.2(DL+LL±EL); 1.5(DL±EL); 0.9DL±1.5EL - each with ±5% accidental eccentricity and "
+                         "100% + 30% orthogonal effects (IS 1893 cl. 6.3.4, 7.8.2)"],
         ["Grid spans (m)", f"{st['grid']['spans_u']} x {st['grid']['spans_v']}"],
+        ["Development length", st["materials"]["development_length"]],
     ], widths=[45 * mm, 330 * mm]))
     story += [P_("Notes", H2)] + [P_("• " + n, BODY) for n in st["notes"]]
+    cl = st["calc"]
+    story += [PageBreak(), P_("Load calculations", H1), P_("1. Slab loads (IS 875 Parts 1 and 2)", H2)]
+    for sl in cl["slabs"]:
+        rows = [["Item", "Calculation", "kN/m²"]] + [[i["item"], i["formula"], f"{i['value']:.2f}"] for i in sl["items"]]
+        rows += [["Total dead load", "", f"{sl['dead_kPa']:.2f}"], ["Imposed load", sl["live_basis"], f"{sl['live_kPa']:.2f}"],
+                 ["Factored load wu", sl["factored_formula"], f"{sl['factored_kPa']:.2f}"]]
+        story += [P_(sl["name"], BODY), table(rows, widths=[60 * mm, 200 * mm, 30 * mm]), Spacer(1, 4)]
+    sz2 = cl["seismic"]
+    story.append(P_("2. Seismic weight and base shear (IS 1893 Part 1: 2016)", H2))
+    for w_ in sz2["weights"]:
+        rows = [["Component", "Calculation", "kN"]] + [[p_["item"], p_["formula"], f"{p_['value']:.1f}"] for p_ in w_["parts"]]
+        rows.append([f"Seismic weight W{w_['level']}", "", f"{w_['total']:.1f}"])
+        story += [P_(f"Level {w_['level']}", BODY), table(rows, widths=[70 * mm, 190 * mm, 30 * mm]), Spacer(1, 4)]
+    for dname, d_ in (("X (along grid numbers)", sz2["u"]), ("Y (along grid letters)", sz2["v"])):
+        story.append(P_(f"Direction {dname}: {d_['T_formula']}; Sa/g = {d_['Sa_g']} ({d_['Sa_basis']}); {d_['Ah_formula']}; "
+                        f"{d_['VB_formula']}; {d_['distribution']}; storey forces {d_['storey_forces_kN']} kN; "
+                        f"accidental eccentricity ±{d_['eccentricity_m']} m.", BODY))
+    story.append(P_("3. Beam loads (equivalent UDL, kN/m)", H2))
+    rows = [["Beam", "Load source", "Calculation", "Dead", "Live"]]
+    for bl in cl["beams"]:
+        for i, c_ in enumerate(bl["components"]):
+            rows.append([bl["id"] if i == 0 else "", c_["source"], c_["formula"], f"{c_['dead']:.2f}", f"{c_['live']:.2f}"])
+        rows.append(["", "Total (factored 1.5(D+L) = " + f"{bl['factored']:.2f})", "", f"{bl['dead']:.2f}", f"{bl['live']:.2f}"])
+    story.append(table(rows, widths=[32 * mm, 80 * mm, 160 * mm, 20 * mm, 20 * mm], font=7))
+    story.append(P_("4. Column load take-down from the 3D analysis (kN)", H2))
+    rows = [["Column", "Segment", "Dead", "Live", "1.5(D+L)"]]
+    for t_ in cl["takedown"]:
+        for i, s_ in enumerate(t_["storeys"]):
+            rows.append([t_["column"] if i == 0 else "", s_["name"], f"{s_['P_dead']:.1f}", f"{s_['P_live']:.1f}", f"{s_['Pu_gravity']:.1f}"])
+    story.append(table(rows, widths=[25 * mm, 50 * mm, 30 * mm, 30 * mm, 30 * mm]))
+    story.append(P_("5. Storey drift (IS 1893 cl. 7.11.1)", H2))
+    dr = st["drift"]
+    story.append(table([["Direction", "Storey", "Drift mm", "Height m", "Ratio", "Limit", "Max/avg", "OK"]] +
+                       [[r_["direction"], str(r_["storey"]), str(r_["drift_mm"]), str(r_["height_m"]), f"{r_['ratio']:.5f}", "0.004",
+                         str(r_["max_over_avg"]), "yes" if r_["ok"] else "NO"] for r_ in dr["rows"]]))
+    sc = st["strong_column"]
+    story.append(P_(f"6. Strong column - weak beam ({sc['basis']}): minimum ratio {sc['min_ratio']}", H2))
+    if sc["rows"]:
+        story.append(table([["Joint", "Direction", "ΣMc kNm", "ΣMb kNm", "Ratio", "OK"]] +
+                           [[r_["joint"], r_["direction"], str(r_["sum_Mc"]), str(r_["sum_Mb"]), str(r_["ratio"]),
+                             "yes" if r_["ok"] else "NO"] for r_ in sc["rows"]]))
+    story.append(PageBreak())
     story.append(P_("Column schedule", H2))
     rows = [["Column", "Size (mm)", "Storey", "Pu (kN)", "Main bars", "Steel %", "Ratio", "Ties"]]
     for c in st["columns"]:
@@ -336,6 +383,24 @@ def to_pdf(project: dict, brief) -> bytes:
     story += [P_("Stair", H2), P_(f"{s_['type']}: {s_['risers_per_floor']} risers of {s_['riser_mm']} mm, treads {s_['tread_mm']} mm, "
                                   f"flight width {s_['flight_width_mm']} mm, waist {s_['waist_mm']} mm with {s_['main_bars']} main and "
                                   f"{s_['distribution']} distribution bars.", BODY), PageBreak()]
+    half = (fh - 10) / 2
+    dets = detail_sheets(project)
+    for k, (kind, typ, sh) in enumerate(dets):
+        story.append(SheetFlow(sh, fw, half))
+        if k % 2 == 1 or k == len(dets) - 1:
+            story.append(PageBreak())
+    bb = st["bbs"]
+    story.append(P_("Bar bending schedule", H1))
+    story.append(table([["Element", "Weight kg"]] + [[g, f"{v:,.1f}"] for g, v in bb["totals"].items()] +
+                       [["By diameter: " + ", ".join(f"{d} = {v:,.0f} kg" for d, v in bb["by_dia"].items()), ""],
+                        ["Total incl. 3% wastage", f"{bb['total_kg']:,.1f}"]], widths=[200 * mm, 40 * mm]))
+    story.append(P_(bb["note"], SMALL))
+    rows = [["Member", "Mark", "Description", "Dia", "Nos", "Cut length m", "Total m", "kg", "Shape"]]
+    for r_ in bb["rows"]:
+        rows.append([r_["member"], r_["mark"], r_["description"], str(r_["dia"]), str(r_["nos"]), f"{r_['cut_length_m']:.3f}",
+                     f"{r_['total_length_m']:.2f}", f"{r_['weight_kg']:.1f}", r_["shape"]])
+    story.append(table(rows, widths=[35 * mm, 12 * mm, 110 * mm, 12 * mm, 14 * mm, 24 * mm, 22 * mm, 20 * mm, 80 * mm], font=7))
+    story.append(PageBreak())
     e = mep["electrical"]
     story.append(P_("Electrical (preliminary)", H2))
     story.append(table([["Item", "Value"], ["Points", f"{e['total_points']} ({e['totals']})"],
@@ -380,6 +445,44 @@ def to_pdf(project: dict, brief) -> bytes:
     return buf.getvalue()
 
 
+def detail_sheets(project):
+    """One representative detail sheet per beam, column and footing type."""
+    from .detailing import beam_detail, column_detail, footing_detail
+    st = project["structure"]
+    out, seen = [], set()
+    for b in st["beams"]:
+        if b["type"] not in seen:
+            seen.add(b["type"])
+            out.append(("beam", b["type"], beam_detail(b, st["slabs"]["thickness_mm"])))
+    for c in st["columns"]:
+        if c["type"] not in seen:
+            seen.add(c["type"])
+            out.append(("column", c["type"], column_detail(c)))
+    for f in st["footings"]:
+        if f["type"] not in seen:
+            seen.add(f["type"])
+            out.append(("footing", f["type"], footing_detail(f)))
+    return out
+
+
+def bbs_csv(project) -> bytes:
+    out = io.StringIO()
+    w = csv.writer(out)
+    w.writerow(["Group", "Member", "Bar mark", "Description", "Dia (mm)", "Nos", "Cut length (m)", "Total length (m)",
+                "Weight (kg)", "Shape"])
+    for r in project["structure"]["bbs"]["rows"]:
+        w.writerow([r["group"], r["member"], r["mark"], r["description"], r["dia"], r["nos"], r["cut_length_m"],
+                    r["total_length_m"], r["weight_kg"], r["shape"]])
+    b = project["structure"]["bbs"]
+    w.writerow([])
+    for g, v in b["totals"].items():
+        w.writerow(["Total", g, "", "", "", "", "", "", v, ""])
+    for d, v in b["by_dia"].items():
+        w.writerow(["Total by diameter", d, "", "", "", "", "", "", v, ""])
+    w.writerow(["Grand total incl. 3% wastage", "", "", "", "", "", "", "", b["total_kg"], ""])
+    return out.getvalue().encode("utf-8-sig")
+
+
 def boq_csv(project) -> bytes:
     out = io.StringIO()
     w = csv.writer(out)
@@ -400,6 +503,9 @@ def to_zip(project: dict, brief) -> bytes:
         z.writestr("NEXUS-drawings.dxf", to_dxf(project, brief))
         z.writestr("NEXUS-model.ifc", to_ifc(project, brief))
         z.writestr("NEXUS-boq.csv", boq_csv(project))
+        z.writestr("NEXUS-bar-bending-schedule.csv", bbs_csv(project))
+        for kind, typ, sh in detail_sheets(project):
+            z.writestr(f"details/{kind}-{typ}.svg", to_svg(sh, px_per_m=170 if kind == "beam" else 110, pad=0.3))
         z.writestr("NEXUS-project.json", json.dumps(project, indent=1, default=str))
         for i, sh in enumerate(sheets):
             z.writestr(f"drawings/{i + 1:02d}-{sh.title.lower().replace(' ', '-').replace('+', 'and')}.svg", to_svg(sh))
@@ -409,5 +515,7 @@ def to_zip(project: dict, brief) -> bytes:
                    "NEXUS-drawings.dxf       plans, elevation and framing plans in millimetres (AutoCAD/LibreCAD)\n"
                    "NEXUS-model.ifc          IFC4 BIM model (open in BlenderBIM/Bonsai, FreeCAD, Revit, BIMvision)\n"
                    "NEXUS-boq.csv            bill of quantities (Excel)\n"
+                   "NEXUS-bar-bending-schedule.csv  bar bending schedule with cut lengths and weights\n"
+                   "details/*.svg            reinforcement details for every beam, column and footing type\n"
                    "drawings/*.svg           individual drawing sheets\n\n" + project["disclaimer"] + "\n")
     return buf.getvalue()
