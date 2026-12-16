@@ -82,3 +82,22 @@ def ai_review(req:ReviewRequest):
     scheme=next((s for s in design(req.project)["schemes"] if s["id"]==req.scheme_id),None)
     if scheme is None: raise HTTPException(400,"Regenerate the project before review")
     return review(req.brief,scheme)
+
+from engineering import analyze, dxf
+from fastapi.responses import Response
+class EngineeringRequest(BaseModel):
+    project: Project
+    scheme_id: int
+    thickness: float=Field(150,ge=50,le=500)
+    finish: float=Field(1,ge=0,le=10)
+    live: float=Field(2,ge=0,le=20)
+def selected(req):
+    s=next((s for s in design(req.project)["schemes"] if s["id"]==req.scheme_id),None)
+    if s is None: raise HTTPException(400,"Regenerate project")
+    return s
+@app.post("/engineering")
+def engineering(req:EngineeringRequest):
+    return analyze(selected(req),req.thickness,req.finish,req.live)
+@app.post("/cad/dxf")
+def cad(req:EngineeringRequest):
+    return Response(dxf(selected(req)),media_type="application/dxf",headers={"Content-Disposition":"attachment; filename=nexus-concept.dxf"})
